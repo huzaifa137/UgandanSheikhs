@@ -1,0 +1,31 @@
+{
+  "name": "ugandansheikhs",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "sync": "cap sync android"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huzaifa137/UgandanSheikhs.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/huzaifa137/UgandanSheikhs/issues"
+  },
+  "homepage": "https://github.com/huzaifa137/UgandanSheikhs#readme",
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/network": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

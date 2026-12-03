@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ugandan Sheikhs</string>
+    <string name="title_activity_main">Ugandan Sheikhs</string>
+    <string name="package_name">com.ugandansheikhs.app</string>
+    <string name="custom_url_scheme">com.ugandansheikhs.app</string>
+</resources>
