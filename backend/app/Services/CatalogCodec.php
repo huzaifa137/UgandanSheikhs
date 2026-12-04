@@ -38,8 +38,8 @@ class CatalogCodec
             foreach (($c[$table] ?? []) as $i => $item) {
                 $row = [];
                 foreach ($item as $field => $value) {
-                    if (in_array($field, self::SKIP[$table] ?? [], true)) {
-                        continue;
+                    if (in_array($field, self::SKIP[$table] ?? [], true) || str_starts_with((string) $field, '_')) {
+                        continue;     // '_xxx' = runtime flags of the prototype UI, never stored
                     }
                     $col = self::MAP[$table][$field] ?? $field;
                     if (in_array($col, self::JSON_COLS[$table] ?? [], true)) {

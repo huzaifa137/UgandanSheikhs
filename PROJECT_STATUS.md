@@ -146,6 +146,7 @@ PROJECT_STATUS.md      this file
 
 ## 9. Update log (newest first)
 
+- **2026-12-04** — Step 4b fix 2: seed catalog contained a runtime flag `_del` on the book (not a column) -> books insert failed. Exporter drops it, `CatalogCodec::toRows` ignores any `_`-prefixed field, seed regenerated.
 - **2026-12-04** — Step 4b fix: first real Laravel run found `CatalogSeeder` crashing (multi-row insert with differing columns; `alb-21` has `art`). Rows are now inserted in groups with identical columns; `setup.ps1` stops on any failed command instead of printing "Done".
 - **2026-12-04** — Step 4b (prep): `backend/setup.ps1` one-script Laravel setup; `catalog:export` now reads `config('catalog.mobile_path')` (works with `config:cache`). Still NOT run inside real Laravel by the assistant (no Composer/Packagist in its sandbox) — owner's first run is the real test.
 - **2026-12-04** — Step 4a: `backend/` Laravel kit (catalog tables, `CatalogCodec`, `catalog:export`, seeder), full seed catalog from the sample data, validator, PHP round-trip test, 3 more app tests. Steps 2c + 3 verified on device by the owner.

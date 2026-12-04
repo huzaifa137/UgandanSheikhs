@@ -24,7 +24,7 @@ const cat = {
   artists: ARTISTS.map((a) => strip({ id: a.id, name: a.name, followers: a.followers, listeners: a.listeners, genre: a.genre, country: a.country, city: a.city, verified: a.verified, img: rel(a.img), cover: rel(a.cover), bio: a.bio })),
   albums: ALBUMS.map((a) => strip({ id: a.id, title: a.title, artistId: a.artistId, type: a.type, genre: a.genre, year: a.year, art: keepArt(a.art), description: a.description, label: a.label, copyright: a.copyright, trackIds: a.tracks.map((t) => t.id), bookIds: a.bookIds && a.bookIds.length ? a.bookIds : undefined })),
   tracks: TRACKS.map((t) => strip({ id: t.id, title: t.title, artistId: t.artistId, genre: t.genre, duration: t.duration, plays: t.plays, downloads: t.downloads, likes: t.likes, explicit: t.explicit, downloadable: t.downloadable, art: keepArt(t.art), year: t.year, bookRef: t.bookRef, syncPoints: t.syncPoints })),
-  books: BOOKS.map((b) => { const o = Object.assign({}, b, { file: rel(b.file), cover: rel(b.cover) }); delete o.status; return strip(o); }),   // status is not part of the catalog: only Published books are exported
+  books: BOOKS.map((b) => { const o = Object.assign({}, b, { file: rel(b.file), cover: rel(b.cover) }); delete o.status; delete o._del; return strip(o); }),   // _del is a runtime admin flag from data.js; status is not part of the catalog: only Published books are exported
 };
 fs.writeFileSync(path.join(__dirname, "catalog-seed.json"), JSON.stringify(cat, null, 1) + "\n");
 console.log("wrote tools/catalog-seed.json:", cat.artists.length, "sheikhs,", cat.albums.length, "series,", cat.tracks.length, "lectures,", cat.books.length, "books");
