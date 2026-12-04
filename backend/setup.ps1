@@ -18,6 +18,8 @@ Set-Location $Project
 Copy-Item -Recurse -Force (Join-Path $kit "app\*") "app\"
 Copy-Item -Recurse -Force (Join-Path $kit "config\*") "config\"
 Copy-Item -Recurse -Force (Join-Path $kit "database\*") "database\"
+Copy-Item -Recurse -Force (Join-Path $kit "routes\*") "routes\"
+Copy-Item -Recurse -Force (Join-Path $kit "resources\*") "resources\"
 
 $env = Get-Content .env -Raw
 function Set-Env($text, $key, $value) {

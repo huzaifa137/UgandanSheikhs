@@ -92,8 +92,8 @@ PROJECT_STATUS.md      this file
   - **Still to do**: put real mirror URLs in `catalog.refresh.js` (`MIRRORS`) once Step 4 hosts exist; set `"complete": true` in the production catalog so sample data can never show.
 - [~] **Step 4 — Laravel + MySQL backend** *(in slices)*
   - [x] **4a (done, tested without Laravel)**: `backend/` drop-in kit: migration for catalog tables (string ids), `CatalogCodec` (catalog.json <-> rows, publishing rules), `php artisan catalog:export` (writes `public/catalog.json` + `artistcamp/js/catalog.bundle.js`), `CatalogSeeder` (loads the sample catalog), `tools/export-sample-catalog.js`, `tools/validate-catalog.js`, `backend/tests/catalog_roundtrip.php`. See `backend/README.md`.
-  - [ ] **4b**: create the Laravel project, run migrate + seed + export for real (**the Artisan command and migration were only PHP-linted here, never run inside Laravel: expect small fixes**), put the project in its own private repo, `.env` with `CATALOG_MOBILE_PATH`.
-  - [ ] **4c**: admin login + CRUD pages for sheikhs, series, lectures, books (wire `artistcamp/admin/*.html` ideas into Blade), publish/unpublish, "Export catalog" button.
+  - [x] **4b (done 2026-12-04, run for real by the owner)**: Laravel project `ugandan-sheikhs-admin` created, migrate + seed + `catalog:export` work (10 sheikhs, 21 series, 60 lectures, 1 book). Still to do by owner: put the project in its own **private** repo; never commit `.env`.
+  - [~] **4c**: admin login + CRUD. **Slice 1 done (untested in Laravel by the assistant)**: `admin:create`, login/logout, sheikhs list/add/edit/publish/delete, Export button (`backend/app`, `routes`, `resources`). **Next slices**: series (albums), lectures (tracks, with series + book link), books, genres; uploads come in Step 5.
   - [ ] **4d**: hosting + mirrors (Vercel/GitHub Pages/Cloudflare) serving `catalog.json`; fill `MIRRORS` in `js/catalog.refresh.js`; catalog signing (see section 7.2).
   - Optional extras later: users, comments, likes sync (must fail gracefully offline).
 - [ ] **Step 5 — Audio & files**: Opus pipeline; `js/media.js` (resolve local file → bundled → mirrors); download manager with `@capacitor/filesystem` (`downloads.html`); import lecture from file (WhatsApp/Bluetooth sharing); fix **Download PDF / Share this page** in `reader.html` (WebView ignores normal download links → use Filesystem + Share).
@@ -146,6 +146,7 @@ PROJECT_STATUS.md      this file
 
 ## 9. Update log (newest first)
 
+- **2026-12-04** — Step 4c slice 1: admin login + sheikhs CRUD in `backend/` (Artist model, AuthController, SheikhController, Blade views, `admin:create`). 4b verified by the owner.
 - **2026-12-04** — Step 4b fix 2: seed catalog contained a runtime flag `_del` on the book (not a column) -> books insert failed. Exporter drops it, `CatalogCodec::toRows` ignores any `_`-prefixed field, seed regenerated.
 - **2026-12-04** — Step 4b fix: first real Laravel run found `CatalogSeeder` crashing (multi-row insert with differing columns; `alb-21` has `art`). Rows are now inserted in groups with identical columns; `setup.ps1` stops on any failed command instead of printing "Done".
 - **2026-12-04** — Step 4b (prep): `backend/setup.ps1` one-script Laravel setup; `catalog:export` now reads `config('catalog.mobile_path')` (works with `config:cache`). Still NOT run inside real Laravel by the assistant (no Composer/Packagist in its sandbox) — owner's first run is the real test.

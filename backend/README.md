@@ -30,6 +30,15 @@ php artisan catalog:export
 `catalog:export` writes `public/catalog.json` (upload to every mirror) and
 `<mobile repo>/artistcamp/js/catalog.bundle.js` (ships inside the APK). Commit + push the mobile repo to build a new APK.
 
+## Admin panel (Step 4c, slice 1: login + sheikhs)
+Copy `app/`, `routes/`, `resources/` over the Laravel project (setup.ps1 does it), then:
+```
+php artisan admin:create you@example.com --name="Your Name"
+php artisan serve
+```
+Open http://127.0.0.1:8000 and log in. Sheikhs: add, edit, publish/unpublish, delete (soft). **Export catalog** button = `php artisan catalog:export`.
+Public sign-up does not exist: admins are created only with `admin:create` on the server.
+
 ## Rules (do not break)
 - **Ids are text** (`ssenjala`, `alb-21`, `trk-53`, `book-1`) and are permanent: phones store likes/history by id.
 - Catalog field names only ever get **added**, never renamed (`schema` stays 1). See `PROJECT_STATUS.md` section 7.
@@ -37,5 +46,5 @@ php artisan catalog:export
 - `php backend/tests/catalog_roundtrip.php` (no Laravel needed) proves seed → database rows → catalog gives back the same catalog. Run it after touching `CatalogCodec.php`.
 
 ## What is NOT built yet (next slices)
-Admin panel wiring (CRUD pages), login/auth, uploads and Opus pipeline (Step 5), users/comments/likes, hosting + mirrors.
+CRUD pages for series, lectures and books, uploads and Opus pipeline (Step 5), users/comments/likes, hosting + mirrors.
 Eloquent models are not needed for the export; add them with the admin CRUD slice.
