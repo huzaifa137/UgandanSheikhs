@@ -13,6 +13,7 @@ class Track extends Model
     public $incrementing = false;
     protected $keyType = 'string';
     protected $guarded = [];
-    protected $casts = ['downloadable' => 'boolean', 'explicit' => 'boolean', 'duration' => 'integer', 'year' => 'integer'];
+    protected $casts = ['downloadable' => 'boolean', 'explicit' => 'boolean', 'duration' => 'integer', 'year' => 'integer',
+        'book_ref' => 'array', 'sync_points' => 'array'];
     /* publish_at is deliberately NOT cast: it is stored as a UTC "Y-m-d H:i:s" string, the form catalog:export compares. */
 }

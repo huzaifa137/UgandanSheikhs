@@ -22,7 +22,7 @@ use Illuminate\Validation\Rule;
  *   moderator           : no access
  * Series membership is changed ONE lecture at a time (place / unplace), never by sending a whole list,
  * so a stale screen cannot wipe lectures someone else added.
- * NOT synced yet: the link to a book (books slice), audio file (Step 5), chapters, transcript, featured.
+ * NOT synced yet: audio file (Step 5), chapters, transcript, featured.
  */
 class ApiLectureController extends Controller
 {
@@ -57,6 +57,7 @@ class ApiLectureController extends Controller
         return ['id' => $t->id, 'title' => $t->title, 'artistId' => $t->artist_id, 'genre' => $t->genre, 'year' => $t->year,
             'duration' => (int) $t->duration, 'description' => $t->description ?? '', 'art' => $t->art,
             'downloadable' => (bool) $t->downloadable, 'explicit' => (bool) $t->explicit, 'status' => $status,
+            'bookRef' => $t->book_ref, 'syncPoints' => $t->sync_points,
             'publishAt' => $status === 'Scheduled' && $t->publish_at ? Carbon::parse($t->publish_at, 'UTC')->toIso8601ZuluString() : null,
             'plays' => (int) $t->plays, 'downloads' => (int) $t->downloads, 'likes' => (int) $t->likes, 'deleted' => $t->trashed()];
     }
@@ -74,6 +75,14 @@ class ApiLectureController extends Controller
             'explicit' => 'sometimes|boolean',
             'status' => 'sometimes|in:Published,Draft,Scheduled',
             'publishAt' => 'sometimes|nullable|date',
+            // the lecture's pages in a book (printed page numbers) and "at this second, show this page"
+            'bookRef' => 'sometimes|nullable|array',
+            'bookRef.bookId' => ['required_with:bookRef', 'string', Rule::exists('books', 'id')->whereNull('deleted_at')],
+            'bookRef.from' => 'required_with:bookRef|integer',
+            'bookRef.to' => 'required_with:bookRef|integer|gte:bookRef.from',
+            'syncPoints' => 'sometimes|nullable|array|max:500',
+            'syncPoints.*.t' => 'required|integer|min:0',
+            'syncPoints.*.page' => 'required|integer',
             'art' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:/^(?!data:|javascript:)/i'],
         ];
     }
@@ -181,6 +190,15 @@ class ApiLectureController extends Controller
             if (array_key_exists($k, $d)) $out[$k] = $d[$k];
         }
         if (array_key_exists('artistId', $d)) $out['artist_id'] = $d['artistId'];
+        if (array_key_exists('bookRef', $d)) {
+            $ref = $d['bookRef'] ?: null;
+            if ($ref && !$this->staff($u)) {
+                abort_unless(DB::table('books')->where('id', $ref['bookId'])->where('sheikh_id', $u->sheikh_id)->exists(), 403, 'You can only link your own books.');
+            }
+            $out['book_ref'] = $ref ? ['bookId' => $ref['bookId'], 'from' => (int) $ref['from'], 'to' => (int) $ref['to']] : null;
+            if (!$ref) $out['sync_points'] = null;
+        }
+        if (array_key_exists('syncPoints', $d) && (!array_key_exists('bookRef', $d) || $d['bookRef'])) $out['sync_points'] = $d['syncPoints'] ?: null;
         if (array_key_exists('duration', $out) && $out['duration'] === null) $out['duration'] = 0;
         if (!$old && !isset($out['status'])) $out['status'] = 'Draft';
 

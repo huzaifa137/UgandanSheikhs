@@ -147,9 +147,10 @@
           const patch = { title: v.title.trim(), artistId: v.artistId, artist: sh ? sh.name : r.artist, type: v.type, genre: v.genre, year: v.year || r.year, description: v.description, label: v.label, copyright: v.copyright, status: v.status };
           if (!sid) patch.featured = !!v.featured;
           if (newArt) patch.art = newArt;
-          const ids = [...Panel.el.querySelectorAll("[data-book]:checked")].map((c) => c.dataset.book);
+          const offered = new Set(allBooks.map((b) => b.id));      // books not listed here (another sheikh's, trashed) stay attached
+          const ids = [...(r.bookIds || []).filter((id) => !offered.has(id)), ...[...Panel.el.querySelectorAll("[data-book]:checked")].map((c) => c.dataset.book)];
+          Admin.setSeriesBooks(r.id, ids);
           patch.bookIds = ids;
-          const o = BookAdminStore.get(); o.seriesBooks[r.id] = ids; BookAdminStore.save();
           Admin.patch("album", r.id, patch);
           toast("Series saved", "success"); table.refresh(); ctx.go(table._rows.findIndex((x) => x.id === r.id));
         },

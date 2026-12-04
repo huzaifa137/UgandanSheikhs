@@ -27,11 +27,11 @@ function browser({ api, fetchImpl, store = {} }) {
 const res = (status, body) => Promise.resolve({ status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) });
 const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "super_admin", status: "Active", sheikhId: null };
 const signedIn = () => ({ us_admin_server_user: JSON.stringify(user), us_admin_session: JSON.stringify({ staffId: "usr-1", at: Date.now(), last: Date.now() }) });
-const reqs = []; let mode = "ok", serverList = [], seriesList = [], lectureList = [];
+const reqs = []; let mode = "ok", serverList = [], seriesList = [], lectureList = [], bookList = [];
 const server = (url, o) => {
   reqs.push({ m: o.method || "GET", url, body: o.body ? JSON.parse(o.body) : null });
   if (mode === "offline") return Promise.reject(new Error("offline"));
-  const lists = () => (/\/series$/.test(url) ? { series: seriesList } : /\/lectures$/.test(url) ? { lectures: lectureList } : { sheikhs: serverList });
+  const lists = () => (/\/series$/.test(url) ? { series: seriesList } : /\/lectures$/.test(url) ? { lectures: lectureList } : /\/books$/.test(url) ? { books: bookList } : { sheikhs: serverList });
   if (mode === "403") return (o.method || "GET") === "GET" ? res(200, lists()) : res(403, { message: "Only editors and super admins can delete sheikhs." });
   if (mode === "409") return (o.method || "GET") === "GET" ? res(200, lists()) : res(409, { message: "A sheikh with this name already exists." });
   if ((o.method || "GET") === "GET") return res(200, lists());
@@ -101,9 +101,27 @@ const last = () => reqs[reqs.length - 1];
   A(`Admin.restore('${tdone[0]}')`); await tick();
   ok(last().m === "POST" && last().url === "/api/admin/lectures/trk-new1/restore", "lecture restore -> POST .../restore");
 
-  // books are not synced yet: no request
-  const m0 = reqs.length; A(`Admin.patch('book', BOOKS[0].id, { title: 'x' })`); await tick();
-  ok(reqs.length === m0, "kinds not synced yet (books) send nothing");
+  // books, a series' books, a lecture's pages in a book
+  const bk = A("BOOKS[0].id");
+  A(`Admin.patch('book', '${bk}', { title: 'Kitab', pages: 9, fileSize: 5, file: 'idb:${bk}', cover: 'data:image/png;base64,AA', coverMode: 'custom' })`); await tick();
+  ok(last().m === "PATCH" && last().url === `/api/admin/books/${bk}` && JSON.stringify(last().body) === JSON.stringify({ title: "Kitab" }), "book edit -> PATCH; a PDF or image that only exists on this device is not sent (nor its size and pages)");
+  A(`Admin.create('book', { id: 'book-new1', slug: 'new', title: 'New', sheikhId: '${sh0}', pages: 3, file: 'idb:book-new1', status: 'Draft', readers: 0 })`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/books" && last().body.slug === "new" && last().body.file === undefined && last().body.readers === undefined, "book create -> POST");
+  const n1 = reqs.length;
+  A(`Admin.setSeriesBooks('${sid}', ['book-new1'])`); await tick(40);
+  ok(reqs.slice(n1).some((r) => r.m === "PUT" && r.url === `/api/admin/series/${sid}/books/book-new1`), "attach a book to a series -> PUT series/<id>/books/<book>");
+  A(`Admin.setSeriesBooks('${sid}', [])`); await tick();
+  ok(last().m === "DELETE" && last().url === `/api/admin/series/${sid}/books/book-new1`, "detach -> DELETE series/<id>/books/<book>");
+  A(`Admin.linkLecture('${tid}', { bookId: '${bk}', from: 2, to: 4, sync: [{ t: 0, page: 2 }] })`); await tick();
+  ok(last().m === "PATCH" && last().url === `/api/admin/lectures/${tid}` && last().body.bookRef.from === 2 && last().body.syncPoints.length === 1, "link a lecture to book pages -> PATCH bookRef + syncPoints");
+  const n2 = reqs.length; A(`Admin.linkLecture('${tid}', { bookId: '${bk}', from: 2, to: 4, sync: [{ t: 0, page: 2 }] })`); await tick();
+  ok(reqs.length === n2, "saving an unchanged link sends nothing");
+  A(`Admin.linkLecture('${tid}', null)`); await tick();
+  ok(last().body.bookRef === null && last().body.syncPoints === null, "unlink -> bookRef null");
+
+  // topics are not synced yet: no request
+  const m0 = reqs.length; A(`Admin.patch('genre', GENRES[0].id, { name: 'x' })`); await tick();
+  ok(reqs.length === m0, "kinds not synced yet (topics) send nothing");
 
   // a change made while the create is still on its way must not be lost with it
   const s0 = reqs.length;
@@ -176,7 +194,24 @@ const last = () => reqs[reqs.length - 1];
   ok(b.get("TRACKS.find((x) => x.id === 'trk-other').title") === "Made Elsewhere" && b.get("Admin.lectureMeta('trk-other').publishAt") === "2099-01-01T00:00:00Z", "lecture made elsewhere is there for the editor, with its schedule");
   ok(b.get(`TRACKS.find((x) => x.id === '${t2}')._del`) === true, "lecture deleted on the server stays hidden");
 
-  // 5d) a refused create takes its follow-up requests with it; an expired session keeps the change
+  // 5d) books from the server survive to the next page; a PDF chosen here is not forgotten
+  const store3 = signedIn();
+  b = browser({ api: "/api/admin", store: store3, fetchImpl: server });
+  const bid = b.get("BOOKS[0].id"), ser = b.get("ALBUMS[0].id"), lec = b.get("TRACKS[0].id");
+  b.get(`Admin.create('book', { id: 'book-mine', slug: 'm', title: 'Mine', pages: 7, fileSize: 70, file: 'idb:book-mine', status: 'Draft' }, null)`); await tick();
+  b.get(`BookAdminStore.get().links['${lec}'] = { bookId: 'old', from: 1, to: 1 }; BookAdminStore.save()`);
+  lectureList = [{ id: lec, title: "L", artistId: art, status: "Published", deleted: false, bookRef: { bookId: bid, from: 5, to: 6 }, syncPoints: null }];
+  bookList = [{ id: bid, title: "Server Book", file: "books/x.pdf", pages: 40, cover: "img/c.jpg", status: "Published", deleted: false },
+    { id: "book-mine", title: "Mine (server)", file: null, pages: null, fileSize: null, status: "Draft", deleted: false }];
+  seriesList = [{ id: ser, title: "S", artistId: art, status: "Published", deleted: false, trackIds: [lec], bookIds: [bid] }];
+  await b.get("AdminSync.pull()"); await tick(40);
+  b = browser({ api: "/api/admin", store: store3, fetchImpl: server });
+  ok(b.get(`bookById('${bid}').title`) === "Server Book" && b.get(`bookById('${bid}').cover`).startsWith("https://localhost/") && b.get(`ALBUMS.find((x) => x.id === '${ser}').bookIds.join()`) === bid, "next page: server books, resolved paths and series books");
+  ok(b.get(`TRACKS.find((x) => x.id === '${lec}').bookRef.from`) === 5, "next page: the server's book link wins over an old browser one");
+  ok(b.get("bookById('book-mine').file") === "idb:book-mine" && b.get("bookById('book-mine').pages") === 7 && b.get("bookById('book-mine').title") === "Mine (server)", "a PDF chosen on this device keeps its file and page count");
+  lectureList = []; bookList = []; seriesList = [];
+
+  // 5e) a refused create takes its follow-up requests with it; an expired session keeps the change
   mode = "offline";
   b.get(`Admin.create('track', { id: 'trk-bad', title: 'Bad', artistId: '${art}', status: 'Draft' })`); await tick();
   b.get(`Admin.placeLecture('trk-bad', '${al}', 0)`); await tick();

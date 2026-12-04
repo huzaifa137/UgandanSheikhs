@@ -562,9 +562,9 @@ const BookAdminStore = {
   save() { try { localStorage.setItem(BOOK_ADMIN_KEY, JSON.stringify(this._o)); return true; } catch { return false; } },
   reset() { this._o = { links: {}, seriesBooks: {}, books: {} }; try { localStorage.removeItem(BOOK_ADMIN_KEY); } catch {} },
 };
-(function applyBookAdminOverrides() {
+function applyBookAdminOverrides(withBookPatches) {
   const o = BookAdminStore.get();
-  Object.entries(o.books).forEach(([id, patch]) => { const b = bookById(id); if (b) Object.assign(b, patch); });
+  if (withBookPatches) Object.entries(o.books).forEach(([id, patch]) => { const b = bookById(id); if (b) Object.assign(b, patch); });
   Object.entries(o.seriesBooks).forEach(([sid, ids]) => { const a = ALBUMS.find((x) => x.id === sid); if (a) a.bookIds = ids.filter((id) => bookById(id)); });
   Object.entries(o.links).forEach(([tid, link]) => {
     const t = TRACKS.find((x) => x.id === tid);
@@ -574,7 +574,8 @@ const BookAdminStore = {
     if (link.sync && link.sync.length) t.syncPoints = link.sync; else delete t.syncPoints;
   });
   BOOKS.forEach((b) => { b.seriesIds = ALBUMS.filter((a) => (a.bookIds || []).includes(b.id)).map((a) => a.id); });
-})();
+}
+applyBookAdminOverrides(true);
 
 /* =====================================================================
    Admin overrides (AdminDB)
@@ -599,7 +600,7 @@ const ADMIN_DEFAULTS = () => ({
   mod: { banned: [], warnings: [], decisions: [], reports: {} },                  // moderation centre
   staff: null,                                                                    // staff accounts (seeded on first use)
   schedules: [],                                                                  // scheduled e-mail summaries
-  cache: { track: {}, members: {} },                                              // server mode: last known lectures and series lecture lists
+  cache: { track: {}, members: {}, book: {}, seriesBooks: {} },                    // server mode: last known lectures, books and series lists
   featured: null,                                                                 // curated homepage lists (admin/featured.html)
 });
 const AdminDB = {
@@ -638,6 +639,15 @@ const AdminDB = {
     else TRACKS.push({ plays: 0, downloads: 0, likes: 0, explicit: false, downloadable: true, duration: 0, genre: "", description: "", artist: "", album: "", art: ART(`lecture-${c.id}`, 500, 500), ...fields });
   });
 
+  Object.values(db.cache.book).forEach((c) => {
+    const { deleted, ...fields } = c;
+    const b = BOOKS.find((x) => x.id === c.id);
+    if (b) Object.assign(b, fields);
+    else BOOKS.push({ pages: 0, pageOffset: 0, fileSize: 0, file: "", chapters: [], seriesIds: [], downloadable: true, readers: 0, downloads: 0, cover: ART(`book-${c.id}`, 400, 560), ...fields });
+  });
+  Object.entries(db.cache.seriesBooks).forEach(([sid, ids]) => { const a = ALBUMS.find((x) => x.id === sid); if (a) a.bookIds = ids.slice(); });
+  Object.values(db.cache.track).forEach((c) => { const t = TRACKS.find((x) => x.id === c.id); if (t) { if (t.bookRef === null) delete t.bookRef; if (t.syncPoints === null) delete t.syncPoints; } });
+
   // 2. field patches
   Object.entries(db.ent).forEach(([kind, map]) => {
     Object.entries(map).forEach(([id, patch]) => { const row = (COLL[kind] || []).find((x) => x.id === id); if (row) Object.assign(row, patch); });
@@ -660,10 +670,13 @@ const AdminDB = {
     if (a.tracks.some((t) => ord(t) !== null)) a.tracks = a.tracks.map((t, i) => [t, ord(t) !== null ? ord(t) : i + 1]).sort((x, y) => x[1] - y[1]).map((p) => p[0]);
   });
 
+  // links made in this browser, again: some of their books, series or lectures only exist from this point on
+  applyBookAdminOverrides(false);
+
   // 4. flags every row carries for the admin tables
   Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r.status = r.status || (kind === "comment" ? "Approved" : kind === "user" ? "Active" : "Published"); }));
   const trashed = new Set(db.trash.map((x) => `${x.kind}:${x.id}`));
-  Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r._del = trashed.has(`${kind}:${r.id}`) || (kind === "track" && !!(db.cache.track[r.id] || {}).deleted); }));
+  Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r._del = trashed.has(`${kind}:${r.id}`) || !!(((db.cache[kind] || {})[r.id]) || {}).deleted; }));
 
   // 5. listener pages only see live content
   if (!IS_ADMIN_PAGE) {

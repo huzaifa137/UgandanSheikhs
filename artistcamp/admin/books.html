@@ -234,7 +234,7 @@
           if (toc && toc.length) patch.chapters = toc;
           Admin.patch("book", r.id, patch);
           const ids = [...att];
-          ALBUMS.forEach((a) => { const cur = new Set(a.bookIds || []); const was = cur.has(r.id), now = ids.includes(a.id); if (was !== now && (!sid || a.artistId === sid)) { now ? cur.add(r.id) : cur.delete(r.id); a.bookIds = [...cur]; o.seriesBooks[a.id] = a.bookIds; } });
+          ALBUMS.forEach((a) => { const cur = new Set(a.bookIds || []); const was = cur.has(r.id), now = ids.includes(a.id); if (was !== now && (!sid || a.artistId === sid)) { now ? cur.add(r.id) : cur.delete(r.id); Admin.setSeriesBooks(a.id, [...cur]); } });
           store.save(); r.seriesIds = ALBUMS.filter((a) => (a.bookIds || []).includes(r.id)).map((a) => a.id);
           o.books[r.id] = { ...(o.books[r.id] || {}), downloadable: patch.downloadable, status: patch.status }; store.save();
           toast("Book saved", "success"); table.refresh(); fillBookSelect(); ctx.go(table._rows.findIndex((x) => x.id === r.id));
@@ -327,13 +327,13 @@
         updates.push([tid, { bookId: b.id, from, to, sync: s.list }]);
       });
       if (bad) { document.getElementById("map-msg").textContent = `${bad} row${bad === 1 ? "" : "s"} need attention.`; return toast("Fix the highlighted rows first", "warning"); }
-      updates.forEach(([tid, link]) => { if (link === undefined) return; o.links[tid] = link; });
+      updates.forEach(([tid, link]) => { if (link !== undefined) Admin.linkLecture(tid, link); });
       const linkedAny = a.tracks.some((t) => { const l = o.links[t.id]; return l ? l.bookId === b.id : t.bookRef && t.bookRef.bookId === b.id; });
       const cur = new Set(a.bookIds || []); linkedAny ? cur.add(b.id) : cur.delete(b.id);
-      o.seriesBooks[a.id] = [...cur];
-      store.save();
+      Admin.setSeriesBooks(a.id, [...cur]);
       location.reload();   // re-apply the overrides to the demo data, exactly like every other page does on load
     });
+    if (AdminSync.on) document.getElementById("map-reset").hidden = true;      // it only clears browser edits: meaningless with a server
     document.getElementById("map-reset").addEventListener("click", () => {
       Confirm.ask({ title: "Reset all book links?", body: "Removes every book link and attachment made in this browser and goes back to the demo data. Uploaded books are kept.", confirmText: "Reset links", tone: "danger" }).then((ok) => { if (ok) { Audit.log({ action: "Reset book links", kind: "book", label: "All links" }); store.reset(); location.reload(); } });
     });
@@ -397,7 +397,7 @@
       try { await BookFiles.put(id, U.file); } catch (e) { return toast("This browser couldn't store the PDF (storage may be full)", "warning"); }
       const arabic = $("bk-lang").value === "Arabic";
       const b = Admin.create("book", { id, slug: Admin.slug(title), title, titleAr: $("bk-title-ar").value.trim(), subtitle: "", author: $("bk-author").value.trim() || "Unknown", authorAr: "", publisher: $("bk-publisher").value.trim() || "—", edition: "", language: $("bk-lang").value, dir: arabic ? "rtl" : "ltr", topic: $("bk-topic").value, level: $("bk-level").value, format: "PDF", pages: U.pages, pageOffset: Number($("bk-offset").value) || 0, fileSize: U.file.size, file: `idb:${id}`, cover: (U.mode === "custom" ? U.custom : U.auto) || ART(`book-${id}`, 400, 560), coverMode: U.mode, scanned: false, sheikhId: sh, seriesIds: [], downloadable: $("bk-download").checked, status, featured: $("bk-featured").checked && !sid, added: new Date().toLocaleString("en", { month: "short", year: "numeric" }), readers: 0, downloads: 0, description: $("bk-desc").value.trim() || `${title} by ${$("bk-author").value.trim() || "the author"}.`, chapters: [] });
-      const sr = $("bk-series").value; if (sr) { const a = Admin.find("album", sr); if (a) { a.bookIds = [...new Set([...(a.bookIds || []), id])]; const o = store.get(); o.seriesBooks[a.id] = a.bookIds; store.save(); b.seriesIds = [sr]; } }
+      const sr = $("bk-series").value; if (sr) { const a = Admin.find("album", sr); if (a) Admin.setSeriesBooks(a.id, [...(a.bookIds || []), id]); }
       closeModals();
       ["bk-title", "bk-title-ar", "bk-author", "bk-publisher", "bk-desc"].forEach((x) => { $(x).value = ""; });
       U.file = null; U.auto = null; U.custom = null; U.mode = "auto"; fileInput.value = ""; $("book-summary").style.display = "none"; $("book-dz-text").textContent = "Drag a PDF here or click to choose";

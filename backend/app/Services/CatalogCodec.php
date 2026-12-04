@@ -6,7 +6,7 @@ namespace App\Services;
  * Pure PHP (no Laravel, no database): converts between catalog.json (schema 1) and table rows.
  *   toRows($catalog)   -> rows ready to insert (used by the seeder, also by the tests)
  *   toCatalog($rows)   -> the public catalog (used by `php artisan catalog:export`)
- * Only Published (or Scheduled and due), not-deleted rows whose parents exist reach the catalog. Field names in the catalog
+ * Only Published (or Scheduled and due), not-deleted rows (books also need a file) whose parents exist reach the catalog. Field names in the catalog
  * are the ones the app already reads (see artistcamp/js/data.js): NEVER rename, only add.
  */
 class CatalogCodec
@@ -95,7 +95,7 @@ class CatalogCodec
         $trackIds = array_column($tracks, 'id');
         $albums = array_values(array_filter($bySort($rows['albums'] ?? []), fn ($r) => $live($r) && in_array($r['artist_id'], $artistIds, true)));
         $albumIds = array_column($albums, 'id');
-        $books = array_values(array_filter($bySort($rows['books'] ?? []), fn ($r) => $live($r) && (empty($r['sheikh_id']) || in_array($r['sheikh_id'], $artistIds, true))));
+        $books = array_values(array_filter($bySort($rows['books'] ?? []), fn ($r) => $live($r) && !empty($r['file']) && (empty($r['sheikh_id']) || in_array($r['sheikh_id'], $artistIds, true))));
         $bookIds = array_column($books, 'id');
 
         $trackOrder = [];

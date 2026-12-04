@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
  *   sheikh              : only series of their own sheikh; can add, edit and publish them, cannot delete or restore
  *   moderator           : no access
  * Which lectures sit in a series (and their order) is read here (`trackIds`) and changed through ApiLectureController.
- * Which books belong to a series is NOT synced yet (books slice).
+ * Which books belong to it is read here (`bookIds`) and changed through ApiBookController.
  */
 class ApiSeriesController extends Controller
 {
@@ -44,7 +44,8 @@ class ApiSeriesController extends Controller
         return ['id' => $a->id, 'title' => $a->title, 'artistId' => $a->artist_id, 'type' => $a->type, 'genre' => $a->genre, 'year' => $a->year,
             'art' => $a->art, 'description' => $a->description, 'label' => $a->label, 'copyright' => $a->copyright, 'status' => $a->status,
             'deleted' => $a->trashed(),
-            'trackIds' => DB::table('album_track')->where('album_id', $a->id)->orderBy('sort')->orderBy('track_id')->pluck('track_id')->all()];
+            'trackIds' => DB::table('album_track')->where('album_id', $a->id)->orderBy('sort')->orderBy('track_id')->pluck('track_id')->all(),
+            'bookIds' => DB::table('book_series')->where('album_id', $a->id)->orderBy('sort')->orderBy('book_id')->pluck('book_id')->all()];
     }
 
     private function rules(bool $create = false): array

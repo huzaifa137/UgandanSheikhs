@@ -409,10 +409,8 @@
       }
       try { delete _seriesOfCache[t.id]; } catch {}
       // book link goes through the same store the Books page uses, so the reader and series pages pick it up
-      const o = BookAdminStore.get();
-      if (S.bookRef) { o.links[t.id] = { bookId: S.bookRef.bookId, from: S.bookRef.from, to: S.bookRef.to, sync: S.sync }; t.bookRef = { ...S.bookRef }; if (S.sync.length) t.syncPoints = S.sync; else delete t.syncPoints; const a = S.seriesId && Admin.find("album", S.seriesId); if (a) { const cur = new Set(a.bookIds || []); cur.add(S.bookRef.bookId); a.bookIds = [...cur]; o.seriesBooks[a.id] = a.bookIds; } }
-      else { o.links[t.id] = null; delete t.bookRef; delete t.syncPoints; }
-      BookAdminStore.save();
+      Admin.linkLecture(t.id, S.bookRef ? { bookId: S.bookRef.bookId, from: S.bookRef.from, to: S.bookRef.to, sync: S.sync } : null);
+      if (S.bookRef && S.seriesId) { const a = Admin.find("album", S.seriesId); if (a) Admin.setSeriesBooks(a.id, [...(a.bookIds || []), S.bookRef.bookId]); }
       Admin.setLectureMeta(t.id, { transcript: S.transcript, transcriptName: S.transcriptName, chapters: S.chapters.map((c) => ({ ...c })), audioName: S.audioName, audioSize: S.audioSize });
       if (status === "Scheduled") Admin.setLectureMeta(t.id, { status: "Scheduled", publishAt: S.publishAt });      // before setStatus: the server needs the date with the status
       Admin.setStatus("track", [t.id], status);

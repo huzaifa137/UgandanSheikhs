@@ -37,6 +37,10 @@ $ids = array_column($o['tracks'], 'id');
 check(in_array($rows['tracks'][0]['id'], $ids, true) && !in_array($rows['tracks'][1]['id'], $ids, true) && !in_array($rows['tracks'][2]['id'], $ids, true), 'scheduled lecture is exported only once its time has passed');
 check(($o['tracks'][array_search($rows['tracks'][3]['id'], $ids, true)]['description'] ?? '') === 'About this lecture', 'lecture description reaches the catalog');
 
+$r = $rows; $r['books'][0]['file'] = null;
+$o = CatalogCodec::toCatalog($r, 1, true, 'x');
+check(count($o['books']) === 0 && !array_filter($o['tracks'], fn ($t) => isset($t['bookRef'])), 'a book with no file (PDF not uploaded yet) stays out of the catalog');
+
 $r = $rows; $r['artists'][0]['status'] = 'Draft';   // first sheikh unpublished
 $o = CatalogCodec::toCatalog($r, 1, true, 'x');
 $gone = $rows['artists'][0]['id'];

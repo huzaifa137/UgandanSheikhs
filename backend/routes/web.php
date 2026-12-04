@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ApiAuthController;
+use App\Http\Controllers\Admin\ApiBookController;
 use App\Http\Controllers\Admin\ApiLectureController;
 use App\Http\Controllers\Admin\ApiSeriesController;
 use App\Http\Controllers\Admin\ApiSheikhController;
@@ -39,6 +40,13 @@ Route::prefix('api/admin')->group(function () {
         Route::patch('lectures/{id}', [ApiLectureController::class, 'update']);
         Route::delete('lectures/{id}', [ApiLectureController::class, 'destroy']);
         Route::post('lectures/{id}/restore', [ApiLectureController::class, 'restore']);
+        Route::put('series/{id}/books/{book}', [ApiBookController::class, 'link']);
+        Route::delete('series/{id}/books/{book}', [ApiBookController::class, 'unlink']);
+        Route::get('books', [ApiBookController::class, 'index']);
+        Route::post('books', [ApiBookController::class, 'store']);
+        Route::patch('books/{id}', [ApiBookController::class, 'update']);
+        Route::delete('books/{id}', [ApiBookController::class, 'destroy']);
+        Route::post('books/{id}/restore', [ApiBookController::class, 'restore']);
         Route::post('export', [ApiSheikhController::class, 'export'])->middleware('throttle:6,1');
     });
 });

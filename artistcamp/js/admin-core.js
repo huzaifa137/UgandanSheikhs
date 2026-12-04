@@ -208,16 +208,19 @@
      Every Admin.patch/create/remove/restore on a synced kind is pushed to /api/admin/<kind>/<id>; the server re-checks role + scope.
      A failed push because the server is unreachable is queued (localStorage) and retried; a refused one (403/409/422) is dropped,
      the person is told why, and the list is pulled again so the screen shows what the server really has.
-     Synced kinds so far: artist (sheikhs), track (lectures), album (series). Which lectures sit in a series, and their order, is sent ONE
-     lecture at a time (Admin.placeLecture / unplaceLecture), never as a whole list. Books (and book links) and topics follow.
+     Synced kinds so far: artist (sheikhs), book, track (lectures), album (series). Which lectures sit in a series, and their order, is sent ONE
+     lecture at a time (Admin.placeLecture / unplaceLecture), never as a whole list; the same for a series' books (setSeriesBooks) and a
+     lecture's pages in a book (linkLecture). PDFs and uploaded images stay on the device until Step 5. Topics follow.
      --------------------------------------------------------------- */
   const SYNC = {
     artist: { path: "sheikhs", pics: ["img", "cover"], fields: ["name", "bio", "city", "country", "status", "verified", "followers", "listeners", "genre", "img", "cover"] },
-    // order matters: pull() goes top to bottom, and a series' lecture list needs the lecture rows to exist first
+    // order matters: pull() goes top to bottom (books before lectures that point at them, lectures before the series that list them)
+    book: { path: "books", pics: ["cover", "file"], fields: ["title", "titleAr", "subtitle", "subtitleAr", "author", "authorAr", "publisher", "edition", "language", "dir", "topic", "level", "format", "pages", "pageOffset", "fileSize", "file", "cover", "scanned", "sheikhId", "downloadable", "status", "featured", "added", "description", "chapters"] },
     track: { path: "lectures", pics: ["art"], fields: ["title", "artistId", "genre", "year", "duration", "description", "downloadable", "explicit", "art", "status"] },
     album: { path: "series", pics: ["art"], fields: ["title", "artistId", "type", "genre", "year", "art", "description", "label", "copyright", "status"] },
   };
   const QUEUE_KEY = "us_admin_pending";
+  const LOCAL_ONLY = /^(data:|idb:|blob:)/i;      // values that only mean something on this device
   const Sync = {
     on: !!API, tables: [],
     kinds() { return Object.keys(SYNC); },
@@ -228,7 +231,8 @@
     _body(kind, o, id) {
       const b = {}; SYNC[kind].fields.forEach((k) => { if (o && o[k] !== undefined) b[k] = o[k]; });
       if (kind === "track" && b.status === "Scheduled") { const L = db().lectures[id] || {}; if (L.publishAt) b.publishAt = L.publishAt; }      // the date lives in the editor extras
-      SYNC[kind].pics.forEach((k) => { if (typeof b[k] === "string" && /^data:/i.test(b[k])) delete b[k]; });     // inline photos stay on this device until uploads exist (Step 5)
+      if (kind === "book") { if (LOCAL_ONLY.test(b.file || "")) { delete b.pages; delete b.fileSize; } if (o && o.slug) b.slug = o.slug; }      // a PDF that is only here: its size and page count describe nothing on the server
+      SYNC[kind].pics.forEach((k) => { if (typeof b[k] === "string" && LOCAL_ONLY.test(b[k])) delete b[k]; });     // inline photos and PDFs stay on this device until uploads exist (Step 5)
       return b;
     },
     _say(msg, tone) { try { if (typeof toast === "function") toast(msg, tone || "warning"); } catch {} },
@@ -240,6 +244,8 @@
         method = op.type === "place" ? "PUT" : "DELETE"; body = op.type === "place" ? { position: op.body.position } : undefined;
         path = `/series/${encodeURIComponent(op.body.series)}/lectures/${encodeURIComponent(op.id)}`;
       }
+      else if (op.type === "link" || op.type === "unlink") { method = op.type === "link" ? "PUT" : "DELETE"; path = `/series/${encodeURIComponent(op.body.series)}/books/${encodeURIComponent(op.id)}`; }
+      else if (op.type === "ref") { method = "PATCH"; path = `${base}/${encodeURIComponent(op.id)}`; body = op.body; }      // never merged into a create: a refused link must not undo the lecture
       else if (op.type === "create") { method = "POST"; path = base; body = { id: op.id, ...op.body }; }
       else if (op.type === "patch") { method = "PATCH"; path = `${base}/${encodeURIComponent(op.id)}`; body = op.body; }
       else if (op.type === "remove") { method = "DELETE"; path = `${base}/${encodeURIComponent(op.id)}`; }
@@ -287,6 +293,7 @@
     _dropLocal(kind, id) {
       const c = COLL()[kind], i = c.findIndex((x) => x.id === id); if (i >= 0) c.splice(i, 1);
       if (kind === "track") ALBUMS.forEach((a) => { a.tracks = a.tracks.filter((t) => t.id !== id); });
+      if (kind === "book") ALBUMS.forEach((a) => { if (a.bookIds) a.bookIds = a.bookIds.filter((x) => x !== id); });
       const d = db(); if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== id); delete d.ent[kind][id]; if (kind === "track") delete d.lectures[id]; save();
     },
     /* "Publish catalog": the same as `php artisan catalog:export` (super admin / editor only; the server checks) */
@@ -318,6 +325,7 @@
         if (this.pending()) return false;          // something was edited while we were waiting: keep it, pull next time
         this._apply(kind, list); ok = true;
       }
+      if (typeof BOOKS !== "undefined") BOOKS.forEach((b) => { b.seriesIds = ALBUMS.filter((a) => (a.bookIds || []).includes(b.id)).map((a) => a.id); });
       this.tables.forEach((t) => { try { t.refresh(); } catch {} });
       try { document.dispatchEvent(new CustomEvent("us-admin-synced")); } catch {}
       return ok;
@@ -329,11 +337,23 @@
         if (!row) {
           row = { id: srv.id, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", verified: false, featured: false, status: "Draft" };
           if (kind === "artist") { row.img = (typeof AVATAR === "function" ? AVATAR(srv.name || srv.id, 400) : ""); row.cover = ""; }
+          if (kind === "book") { Object.assign(row, { slug: srv.slug || srv.id, pages: 0, pageOffset: 0, fileSize: 0, file: "", chapters: [], seriesIds: [], downloadable: true, readers: 0, downloads: 0, cover: (typeof ART === "function" ? ART(`book-${srv.id}`, 400, 560) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; delete row.genre; }
           if (kind === "track") { Object.assign(row, { plays: 0, downloads: 0, likes: 0, explicit: false, downloadable: true, duration: 0, year: new Date().getFullYear(), genre: "", description: "", artist: "", album: "", art: (typeof ART === "function" ? ART(`lecture-${srv.id}`, 500, 500) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
           if (kind === "album") { Object.assign(row, { type: "Series", tracks: [], bookIds: [], artist: "", art: (typeof ART === "function" ? ART(`series-${srv.id}`, 700, 700) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
           coll.push(row);
         }
-        fields.forEach((k) => { if (srv[k] === undefined || srv[k] === null) return; if (pics.includes(k) && srv[k] === "") return; row[k] = srv[k]; });
+        // a PDF chosen on this device (not uploaded anywhere yet) keeps its own size and page count
+        const mine = kind === "book" && LOCAL_ONLY.test(String((d.ent.book[srv.id] || {}).file || row.file || ""));
+        const here = (k) => mine && (k === "file" || k === "pages" || k === "fileSize");
+        fields.forEach((k) => {
+          let v = srv[k]; if (v === undefined || v === null || here(k)) return; if (pics.includes(k) && v === "") return;
+          if (pics.includes(k) && !/^([a-z]+:|\/\/)/i.test(v) && typeof ASSET_BASE === "string") v = ASSET_BASE + String(v).replace(/^\.?\//, "");      // "img/x.jpg" is relative to the app, not to /admin/
+          row[k] = v;
+        });
+        if (kind === "book") {
+          d.cache.book[srv.id] = { ...Object.fromEntries(["id", "slug", ...fields].filter((k) => row[k] !== undefined && !(typeof row[k] === "string" && LOCAL_ONLY.test(row[k]))).map((k) => [k, row[k]])), deleted: !!srv.deleted };
+          if (typeof BookAdminStore !== "undefined") { delete BookAdminStore.get().books[srv.id]; BookAdminStore.save(); }
+        }
         if (kind === "track") {
           ["plays", "downloads", "likes"].forEach((k) => { if (typeof srv[k] === "number") row[k] = srv[k]; });
           const sh = ARTISTS.find((a) => a.id === row.artistId); if (sh) row.artist = sh.name;
@@ -341,8 +361,14 @@
           const L = { ...(d.lectures[srv.id] || {}) }; delete L.order; delete L.status; delete L.publishAt;
           if (srv.status === "Scheduled" && srv.publishAt) { L.status = "Scheduled"; L.publishAt = srv.publishAt; }
           d.lectures[srv.id] = L;
+          if (srv.bookRef !== undefined) {
+            if (srv.bookRef) row.bookRef = srv.bookRef; else delete row.bookRef;
+            if (srv.syncPoints) row.syncPoints = srv.syncPoints; else delete row.syncPoints;
+            if (typeof BookAdminStore !== "undefined") { delete BookAdminStore.get().links[srv.id]; BookAdminStore.save(); }
+          }
           // remember the server's copy so the next page (e.g. the lecture editor) starts from it, not from the built-in data
           d.cache.track[srv.id] = { ...Object.fromEntries(["id", ...fields, "plays", "downloads", "likes", "artist"].filter((k) => row[k] !== undefined && !(typeof row[k] === "string" && /^data:/i.test(row[k]))).map((k) => [k, row[k]])), deleted: !!srv.deleted };
+          if (srv.bookRef !== undefined) Object.assign(d.cache.track[srv.id], { bookRef: srv.bookRef || null, syncPoints: srv.syncPoints || null });
           const ovt = d.ent.track[srv.id]; if (ovt) { delete ovt.seriesId; delete ovt.album; delete ovt.artist; }
         }
         if (kind === "album" && Array.isArray(srv.trackIds)) {
@@ -351,11 +377,16 @@
           d.cache.members[srv.id] = srv.trackIds.slice();
           const o = d.ent.album[srv.id]; if (o) delete o.tracks;
         }
+        if (kind === "album" && Array.isArray(srv.bookIds)) {
+          row.bookIds = srv.bookIds.slice(); d.cache.seriesBooks[srv.id] = srv.bookIds.slice();
+          if (typeof BookAdminStore !== "undefined") { delete BookAdminStore.get().seriesBooks[srv.id]; BookAdminStore.save(); }
+          const o = d.ent.album[srv.id]; if (o) delete o.bookIds;
+        }
         if (kind === "album") { const sh = ARTISTS.find((a) => a.id === row.artistId); if (sh) row.artist = sh.name; }      // the sheikh's name is shown on every series row
         row._del = !!srv.deleted;
-        const ov = d.ent[kind][srv.id]; if (ov) { fields.forEach((k) => { if (!(pics.includes(k) && typeof ov[k] === "string" && /^data:/i.test(ov[k]))) delete ov[k]; }); if (!Object.keys(ov).length) delete d.ent[kind][srv.id]; }
-        // lectures keep their "made on this device" entry: the publish checklist uses it to know no audio file is attached yet
-        if (d.created[kind] && kind !== "track") d.created[kind] = d.created[kind].filter((x) => x.id !== srv.id);
+        const ov = d.ent[kind][srv.id]; if (ov) { fields.forEach((k) => { if (!(pics.includes(k) && typeof ov[k] === "string" && LOCAL_ONLY.test(ov[k])) && !here(k)) delete ov[k]; }); if (!Object.keys(ov).length) delete d.ent[kind][srv.id]; }
+        // lectures keep their "made on this device" entry (the publish checklist uses it to know no audio is attached), books too (it holds the PDF)
+        if (d.created[kind] && kind !== "track" && kind !== "book") d.created[kind] = d.created[kind].filter((x) => x.id !== srv.id);
         touched = true;
       });
       if (kind === "track" && typeof _seriesOfCache !== "undefined") Object.keys(_seriesOfCache).forEach((k) => delete _seriesOfCache[k]);
@@ -450,6 +481,26 @@
     /* Series membership. The screen is updated by the caller; these only tell the server. position: 0 = first. */
     placeLecture(trackId, seriesId, position) { Sync.push("place", "track", trackId, { series: seriesId, position: Math.max(0, position | 0) }); },
     unplaceLecture(trackId, seriesId) { Sync.push("unplace", "track", trackId, { series: seriesId }); },
+    /* The books attached to a series. Updates the screen and tells the server only what changed. */
+    setSeriesBooks(seriesId, ids) {
+      const a = ALBUMS.find((x) => x.id === seriesId); if (!a) return;
+      const was = a.bookIds || [], now = [...new Set(ids)];
+      a.bookIds = now;
+      const o = BookAdminStore.get(); o.seriesBooks[a.id] = now; BookAdminStore.save();
+      BOOKS.forEach((b) => { b.seriesIds = ALBUMS.filter((x) => (x.bookIds || []).includes(b.id)).map((x) => x.id); });
+      was.filter((id) => !now.includes(id)).forEach((id) => Sync.push("unlink", "book", id, { series: a.id }));
+      now.filter((id) => !was.includes(id)).forEach((id) => Sync.push("link", "book", id, { series: a.id }));
+    },
+    /* A lecture's pages in a book: link = { bookId, from, to, sync: [{t, page}] }, or null to unlink. Nothing happens if nothing changed. */
+    linkLecture(trackId, link) {
+      const t = TRACKS.find((x) => x.id === trackId); if (!t) return;
+      const ref = link ? { bookId: link.bookId, from: link.from, to: link.to } : null, sync = link && link.sync && link.sync.length ? link.sync : null;
+      const same = JSON.stringify([t.bookRef ? { bookId: t.bookRef.bookId, from: t.bookRef.from, to: t.bookRef.to } : null, t.syncPoints && t.syncPoints.length ? t.syncPoints : null]) === JSON.stringify([ref, sync]);
+      const o = BookAdminStore.get(); o.links[trackId] = ref ? { ...ref, sync: sync || [] } : null; BookAdminStore.save();
+      if (ref) t.bookRef = { ...ref }; else delete t.bookRef;
+      if (sync) t.syncPoints = sync; else delete t.syncPoints;
+      if (!same) Sync.push("ref", "track", trackId, { bookRef: ref, syncPoints: sync });
+    },
     nextId(kind) {
       const pre = { artist: "", album: "alb-", track: "trk-", book: "book-" }[kind] || "";
       if (kind === "artist") return null;
