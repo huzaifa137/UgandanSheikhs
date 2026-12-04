@@ -210,7 +210,7 @@
      the person is told why, and the list is pulled again so the screen shows what the server really has.
      Synced kinds so far: artist (sheikhs), book, track (lectures), album (series). Which lectures sit in a series, and their order, is sent ONE
      lecture at a time (Admin.placeLecture / unplaceLecture), never as a whole list; the same for a series' books (setSeriesBooks) and a
-     lecture's pages in a book (linkLecture). PDFs and uploaded images stay on the device until Step 5. Topics follow.
+     lecture's pages in a book (linkLecture). PDFs and uploaded images stay on the device until Step 5. Topics (genre) too: a rename is one request, the server rewrites the text on sheikhs, series, lectures and books.
      --------------------------------------------------------------- */
   const SYNC = {
     artist: { path: "sheikhs", pics: ["img", "cover"], fields: ["name", "bio", "city", "country", "status", "verified", "followers", "listeners", "genre", "img", "cover"] },
@@ -218,6 +218,8 @@
     book: { path: "books", pics: ["cover", "file"], fields: ["title", "titleAr", "subtitle", "subtitleAr", "author", "authorAr", "publisher", "edition", "language", "dir", "topic", "level", "format", "pages", "pageOffset", "fileSize", "file", "cover", "scanned", "sheikhId", "downloadable", "status", "featured", "added", "description", "chapters"] },
     track: { path: "lectures", pics: ["art"], fields: ["title", "artistId", "genre", "year", "duration", "description", "downloadable", "explicit", "art", "status"] },
     album: { path: "series", pics: ["art"], fields: ["title", "artistId", "type", "genre", "year", "art", "description", "label", "copyright", "status"] },
+    // topics: last on purpose. Items keep the topic as TEXT; a rename is ONE request and the server rewrites that text in one transaction. The address (id) never changes.
+    genre: { path: "topics", pics: [], fields: ["name", "color"] },
   };
   const QUEUE_KEY = "us_admin_pending";
   const LOCAL_ONLY = /^(data:|idb:|blob:)/i;      // values that only mean something on this device
@@ -340,6 +342,7 @@
           if (kind === "book") { Object.assign(row, { slug: srv.slug || srv.id, pages: 0, pageOffset: 0, fileSize: 0, file: "", chapters: [], seriesIds: [], downloadable: true, readers: 0, downloads: 0, cover: (typeof ART === "function" ? ART(`book-${srv.id}`, 400, 560) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; delete row.genre; }
           if (kind === "track") { Object.assign(row, { plays: 0, downloads: 0, likes: 0, explicit: false, downloadable: true, duration: 0, year: new Date().getFullYear(), genre: "", description: "", artist: "", album: "", art: (typeof ART === "function" ? ART(`lecture-${srv.id}`, 500, 500) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
           if (kind === "album") { Object.assign(row, { type: "Series", tracks: [], bookIds: [], artist: "", art: (typeof ART === "function" ? ART(`series-${srv.id}`, 700, 700) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
+          if (kind === "genre") row = { id: srv.id, slug: srv.slug || srv.id, name: srv.name || srv.id, color: "#0E7F5C", status: "Published" };
           coll.push(row);
         }
         // a PDF chosen on this device (not uploaded anywhere yet) keeps its own size and page count
@@ -500,6 +503,15 @@
       if (ref) t.bookRef = { ...ref }; else delete t.bookRef;
       if (sync) t.syncPoints = sync; else delete t.syncPoints;
       if (!same) Sync.push("ref", "track", trackId, { bookRef: ref, syncPoints: sync });
+    },
+    /* Topic rename, server mode: the server rewrites the topic text in MySQL by itself (one transaction), so here only the screen is
+       brought up to date. Nothing is sent per item; the next pull replaces these local copies with the server's. */
+    renameTopicOnScreen(from, to) {
+      const q = { audit: false, sync: false };
+      ARTISTS.forEach((a) => { if (a.genre === from) this.patch("artist", a.id, { genre: to }, q); });
+      ALBUMS.forEach((a) => { if (a.genre === from) this.patch("album", a.id, { genre: to }, q); });
+      TRACKS.forEach((a) => { if (a.genre === from) this.patch("track", a.id, { genre: to }, q); });
+      BOOKS.forEach((b) => { if (b.topic === from) this.patch("book", b.id, { topic: to }, q); });
     },
     nextId(kind) {
       const pre = { artist: "", album: "alb-", track: "trk-", book: "book-" }[kind] || "";

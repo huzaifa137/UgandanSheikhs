@@ -87,13 +87,14 @@
     }
     /* renaming a topic renames it everywhere it is used */
     function cascadeRename(from, to) {
+      if (AdminSync.synced("genre")) return Admin.renameTopicOnScreen(from, to);      // server mode: ONE request (the topic itself); MySQL rewrites the rest in one transaction
       ARTISTS.forEach((a) => { if (a.genre === from) Admin.patch("artist", a.id, { genre: to }, { audit: false }); });
       ALBUMS.forEach((a) => { if (a.genre === from) Admin.patch("album", a.id, { genre: to }, { audit: false }); });
       TRACKS.forEach((a) => { if (a.genre === from) Admin.patch("track", a.id, { genre: to }, { audit: false }); });
       BOOKS.forEach((b) => { if (b.topic === from) Admin.patch("book", b.id, { topic: to }, { audit: false }); });
     }
     function openPanel(r, ctx) {
-      const u = use(r);
+      const u = use(r), locked = AdminSync.synced("genre");      // with the server the address is the topic's permanent id
       Panel.open({
         title: r.name, subtitle: `/${r.slug}`, badges: `<span class="badge badge-neutral">${dot(r.color)}&nbsp;${esc(r.color)}</span>`,
         nav: { index: ctx.index, count: ctx.count, go: ctx.go },
@@ -102,13 +103,14 @@
         values: { name: r.name, slug: r.slug, color: r.color },
         sections: [{ title: "Topic", fields: [
           { key: "name", label: "Name", required: true, hint: "Changing the name updates every sheikh, series, lecture and book that uses it." },
-          { key: "slug", label: "Web address", required: true, hint: "Letters, numbers and dashes. Old links to the previous address stop working." },
+          locked ? { key: "slug", label: "Web address", type: "readonly", hint: "Fixed once saved: phones and links already use it." }
+                 : { key: "slug", label: "Web address", required: true, hint: "Letters, numbers and dashes. Old links to the previous address stop working." },
           { key: "color", label: "Colour", type: "color" },
         ] }],
-        validate: (v) => { const e = {}; if (taken("name", v.name.trim(), r.id)) e.name = "Another topic already has this name."; if (!/^[a-z0-9-]+$/.test(v.slug)) e.slug = "Use lowercase letters, numbers and dashes."; else if (taken("slug", v.slug, r.id)) e.slug = "Another topic already uses this address."; return e; },
+        validate: (v) => { const e = {}; if (taken("name", v.name.trim(), r.id)) e.name = "Another topic already has this name."; if (v.name.trim().length < 2 || v.name.trim().length > 40) e.name = "Use 2 to 40 characters."; if (locked) return e; if (!/^[a-z0-9-]+$/.test(v.slug)) e.slug = "Use lowercase letters, numbers and dashes."; else if (taken("slug", v.slug, r.id)) e.slug = "Another topic already uses this address."; return e; },
         onSave: (v) => {
           const name = v.name.trim(); if (name !== r.name) cascadeRename(r.name, name);
-          Admin.patch("genre", r.id, { name, slug: v.slug, color: v.color });
+          Admin.patch("genre", r.id, { name, slug: locked ? r.slug : v.slug, color: v.color });
           toast("Topic saved", "success"); table.refresh(); ctx.go(table._rows.findIndex((x) => x.id === r.id));
         },
       });

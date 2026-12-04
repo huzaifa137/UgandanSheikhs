@@ -86,6 +86,9 @@ class CatalogCodec
 
         $genres = [];
         foreach ($bySort($rows['genres'] ?? []) as $g) {
+            if (!empty($g['deleted_at'])) {                              // a topic in the trash is no tile or filter
+                continue;
+            }
             $genres[] = ['slug' => $g['id'], 'name' => $g['name'], 'color' => $g['color']];
         }
 

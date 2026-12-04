@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ApiBookController;
 use App\Http\Controllers\Admin\ApiLectureController;
 use App\Http\Controllers\Admin\ApiSeriesController;
 use App\Http\Controllers\Admin\ApiSheikhController;
+use App\Http\Controllers\Admin\ApiTopicController;
 use Illuminate\Support\Facades\Route;
 
 /* The admin is the app's own UI (artistcamp/admin, copied to public/ui by `php artisan admin:ui`).
@@ -47,6 +48,11 @@ Route::prefix('api/admin')->group(function () {
         Route::patch('books/{id}', [ApiBookController::class, 'update']);
         Route::delete('books/{id}', [ApiBookController::class, 'destroy']);
         Route::post('books/{id}/restore', [ApiBookController::class, 'restore']);
+        Route::get('topics', [ApiTopicController::class, 'index']);
+        Route::post('topics', [ApiTopicController::class, 'store']);
+        Route::patch('topics/{id}', [ApiTopicController::class, 'update']);
+        Route::delete('topics/{id}', [ApiTopicController::class, 'destroy']);
+        Route::post('topics/{id}/restore', [ApiTopicController::class, 'restore']);
         Route::post('export', [ApiSheikhController::class, 'export'])->middleware('throttle:6,1');
     });
 });

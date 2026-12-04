@@ -27,11 +27,11 @@ function browser({ api, fetchImpl, store = {} }) {
 const res = (status, body) => Promise.resolve({ status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) });
 const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "super_admin", status: "Active", sheikhId: null };
 const signedIn = () => ({ us_admin_server_user: JSON.stringify(user), us_admin_session: JSON.stringify({ staffId: "usr-1", at: Date.now(), last: Date.now() }) });
-const reqs = []; let mode = "ok", serverList = [], seriesList = [], lectureList = [], bookList = [];
+const reqs = []; let mode = "ok", serverList = [], seriesList = [], lectureList = [], bookList = [], topicList = [];
 const server = (url, o) => {
   reqs.push({ m: o.method || "GET", url, body: o.body ? JSON.parse(o.body) : null });
   if (mode === "offline") return Promise.reject(new Error("offline"));
-  const lists = () => (/\/series$/.test(url) ? { series: seriesList } : /\/lectures$/.test(url) ? { lectures: lectureList } : /\/books$/.test(url) ? { books: bookList } : { sheikhs: serverList });
+  const lists = () => (/\/series$/.test(url) ? { series: seriesList } : /\/lectures$/.test(url) ? { lectures: lectureList } : /\/books$/.test(url) ? { books: bookList } : /\/topics$/.test(url) ? { topics: topicList } : { sheikhs: serverList });
   if (mode === "403") return (o.method || "GET") === "GET" ? res(200, lists()) : res(403, { message: "Only editors and super admins can delete sheikhs." });
   if (mode === "409") return (o.method || "GET") === "GET" ? res(200, lists()) : res(409, { message: "A sheikh with this name already exists." });
   if ((o.method || "GET") === "GET") return res(200, lists());
@@ -119,9 +119,23 @@ const last = () => reqs[reqs.length - 1];
   A(`Admin.linkLecture('${tid}', null)`); await tick();
   ok(last().body.bookRef === null && last().body.syncPoints === null, "unlink -> bookRef null");
 
-  // topics are not synced yet: no request
-  const m0 = reqs.length; A(`Admin.patch('genre', GENRES[0].id, { name: 'x' })`); await tick();
-  ok(reqs.length === m0, "kinds not synced yet (topics) send nothing");
+  // topics: ONE request for a rename (the server rewrites the topic text on sheikhs, series, lectures and books in one transaction)
+  const gid = A("GENRES[0].id"), gname = A("GENRES[0].name"), gcol = A("GENRES[0].color");
+  const usedBy = (n) => A(`ARTISTS.filter((x) => x.genre === ${JSON.stringify(n)}).length + ALBUMS.filter((x) => x.genre === ${JSON.stringify(n)}).length + TRACKS.filter((x) => x.genre === ${JSON.stringify(n)}).length + BOOKS.filter((x) => x.topic === ${JSON.stringify(n)}).length`);
+  const before = usedBy(gname), g0 = reqs.length;
+  ok(before > 3, `test data: the first topic is used by ${before} items (a per-item sync would send that many requests)`);
+  A(`Admin.renameTopicOnScreen(${JSON.stringify(gname)}, 'Islamic Law'); Admin.patch('genre', '${gid}', { name: 'Islamic Law', slug: '${gid}', color: '${gcol}' })`); await tick(40);
+  const sent = reqs.slice(g0);
+  ok(sent.length === 1 && sent[0].m === "PATCH" && sent[0].url === `/api/admin/topics/${gid}`, `topic rename -> exactly ONE request (PATCH /api/admin/topics/<id>), not ${before + 1}`);
+  ok(JSON.stringify(sent[0].body) === JSON.stringify({ name: "Islamic Law", color: gcol }), "topic: only name and colour are sent (the address never changes)");
+  ok(usedBy(gname) === 0 && usedBy("Islamic Law") === before, "topic rename: every item on screen shows the new name at once");
+  ok(A("AdminSync.pending()") === 0, "topic rename: nothing left in the queue");
+  A(`Admin.create('genre', { id: 'new-topic', slug: 'new-topic', name: 'New Topic', color: '#1D5FA8', status: 'Published' })`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/topics" && JSON.stringify(last().body) === JSON.stringify({ id: "new-topic", name: "New Topic", color: "#1D5FA8" }), "topic create -> POST with the permanent address as id");
+  const gdone = A("Admin.remove('genre', ['new-topic']).map((t) => t.tid)"); await tick();
+  ok(last().m === "DELETE" && last().url === "/api/admin/topics/new-topic", "topic to trash -> DELETE");
+  A(`Admin.restore('${gdone[0]}')`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/topics/new-topic/restore", "topic restore -> POST .../restore");
 
   // a change made while the create is still on its way must not be lost with it
   const s0 = reqs.length;
@@ -220,6 +234,30 @@ const last = () => reqs[reqs.length - 1];
   const expired = browser({ api: "/api/admin", store: signedIn(), fetchImpl: () => res(401, {}) });
   expired.get(`Admin.patch('track', TRACKS[0].id, { title: 'Keep me' })`); await tick(40);
   ok(expired.get("AdminSync.pending()") === 1, "session expired: the change is kept for after the next sign-in");
+
+  // 5f) topics from the server: renamed / created elsewhere / deleted elsewhere; a refused rename goes back to the server's text
+  mode = "ok"; serverList = []; seriesList = []; lectureList = []; bookList = [];
+  b = browser({ api: "/api/admin", store: signedIn(), fetchImpl: server });
+  const C = (e) => b.get(e), tg = C("GENRES[0].id"), tn = C("GENRES[0].name"), tg2 = C("GENRES[1].id");
+  topicList = [{ id: tg, slug: tg, name: "Renamed Elsewhere", color: "#222222", deleted: false }, { id: "from-server", slug: "from-server", name: "From Server", color: "#333333", deleted: false }, { id: tg2, slug: tg2, name: "Gone", color: "#444444", deleted: true }];
+  C(`Admin.patch('genre', '${tg}', { name: 'stale local' }, { sync: false })`);
+  await C("AdminSync.pull()"); await tick(40);
+  ok(C(`GENRES.find((x) => x.id === '${tg}').name`) === "Renamed Elsewhere" && C(`GENRES.find((x) => x.id === '${tg}').color`) === "#222222", "topic pull: server name and colour win over a stale local copy");
+  ok(C("GENRES.find((x) => x.id === 'from-server').slug") === "from-server" && C("GENRES.find((x) => x.id === 'from-server').name") === "From Server", "topic pull: a topic created elsewhere appears, with its address");
+  ok(C(`GENRES.find((x) => x.id === '${tg2}')._del`) === true && C("Admin.visible('genre').every((x) => x.name !== 'Gone')"), "topic pull: a topic deleted on the server is hidden");
+  ok(!(JSON.parse(b.store["us_admin_db"]).ent.genre[tg] || {}).name, "topic pull: stale local overlay is cleared");
+
+  b = browser({ api: "/api/admin", store: signedIn(), fetchImpl: server });
+  const D = (e) => b.get(e), rg = D("GENRES[0].id"), rn = D("GENRES[0].name"), holder = D("ARTISTS[0].id"); D("ARTISTS[0].genre = GENRES[0].name");
+  mode = "409"; topicList = [{ id: rg, slug: rg, name: rn, color: "#0E7F5C", deleted: false }];
+  serverList = [{ id: holder, name: "Holder", status: "Published", genre: rn, deleted: false }];
+  D(`Admin.renameTopicOnScreen(${JSON.stringify(rn)}, 'Taken Name'); Admin.patch('genre', '${rg}', { name: 'Taken Name', color: '#0E7F5C' })`); await tick(60);
+  ok(D(`GENRES.find((x) => x.id === '${rg}').name`) === rn && D(`ARTISTS.find((x) => x.id === '${holder}').genre`) === rn && D("AdminSync.pending()") === 0, "refused topic rename (name taken): topic and sheikh go back to the server's text, nothing stays queued");
+  mode = "ok"; topicList = []; serverList = [];
+
+  // prototype mode never syncs topics
+  const proto = browser({ api: null, fetchImpl: () => { throw new Error("no network expected"); } });
+  ok(proto.get("AdminSync.synced('genre')") === false && proto.get("AdminSync.synced('album')") === false, "no server: topics are not synced (page keeps its old per-item rename)");
 
   // 6) export
   mode = "ok"; let msg = await A("AdminSync.exportCatalog()").catch((e) => "ERR " + e.message);
