@@ -74,6 +74,45 @@
     if (method !== "GET") { opt.headers["Content-Type"] = "application/json"; opt.headers["X-XSRF-TOKEN"] = xsrf(); if (body) opt.body = JSON.stringify(body); }
     return fetch(API + path, opt);
   }
+  /* Settings cache (server mode): the server's copy, kept in localStorage so every page can read it synchronously and offline. */
+  const SETTINGS_KEY = "us_admin_settings_srv";
+  const readSrvSettings = () => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch { return null; } };
+  /* Audit log on the server (Step 4c-3b). Audit.log still writes the local list (so the screen is instant) and ALSO queues the entry here;
+     the server stamps WHO from the session, so a queued entry is only sent while the SAME person is signed in (otherwise it waits, never
+     goes out under someone else's name). A retried entry cannot be stored twice (the server de-duplicates on the entry id). */
+  const AUDIT_Q = "us_admin_audit_pending";
+  const AuditApi = {
+    srv: null,
+    _q() { try { return JSON.parse(localStorage.getItem(AUDIT_Q) || "[]"); } catch { return []; } },
+    _save(q) { try { localStorage.setItem(AUDIT_Q, JSON.stringify(q)); } catch {} },
+    pending() { return this._q().length; },
+    push(entry, uid) {
+      if (!API || !uid) return;
+      const { undo, ...e } = entry; const q = this._q(); q.push({ e, uid });
+      if (q.length > 300) q.splice(0, q.length - 300);
+      this._save(q); this.flush();
+    },
+    async flush() {
+      if (!API || this._busy) return; this._busy = true;
+      try {
+        const me = readServerUser(); if (!me) return;
+        for (;;) {
+          const mine = this._q().filter((x) => x.uid === me.id).slice(0, 50); if (!mine.length) break;
+          let r; try { r = await api("POST", "/audit", { entries: mine.map((x) => x.e) }); } catch { return; }
+          if (r.status === 401 || r.status === 419 || r.status === 429 || r.status >= 500) return;       // kept, sent later
+          const gone = new Set(mine.map((x) => x.e.id)); this._save(this._q().filter((x) => !gone.has(x.e.id)));    // ok, or refused (bad entry): finished
+        }
+      } finally { this._busy = false; }
+    },
+    /* super admin: the server's log (newest first). Resolves true when loaded. */
+    async load() {
+      if (!API) return false; await this.flush();
+      let r; try { r = await api("GET", "/audit"); } catch { return false; }
+      if (!r.ok) return false;
+      let j = {}; try { j = (await r.json()) || {}; } catch {}
+      this.srv = Array.isArray(j.audit) ? j.audit : []; return true;
+    },
+  };
   /* Staff accounts on the server (super admin only; the server checks every request). Each call resolves { ok, data, message }. */
   const StaffApi = {
     list: null,
@@ -128,7 +167,7 @@
     },
     logout(reason) {
       const m = this.me(); if (m) Audit.log({ action: reason || "Signed out", kind: "session", id: m.id, label: m.name }); try { localStorage.removeItem(SESSION_KEY); } catch {}
-      if (API) { try { localStorage.removeItem(SERVER_USER_KEY); } catch {} try { api("POST", "/logout").catch(() => {}); } catch {} }
+      if (API) { try { localStorage.removeItem(SERVER_USER_KEY); } catch {} try { api("POST", "/logout").catch(() => {}); } catch {} }      // the "Signed out" entry above already started the audit push (same order); if the server ends the session first, the entries wait and are sent at the next sign-in by this person
     },
     can(perm) { const r = this.role(); if (!r) return false; const p = PERMS[r]; return p.includes("*") || p.includes(perm); },
     canPage(id) { const r = this.role(); return !!r && (!PAGE_ACCESS[id] || PAGE_ACCESS[id].includes(r)); },
@@ -182,11 +221,34 @@
     TEMPLATES: EMAIL_TEMPLATES,
     defaults: SETTING_DEFAULTS,
     get() {
-      const d = SETTING_DEFAULTS(), s = db().settings || {};
+      const d = SETTING_DEFAULTS(), s = (API ? readSrvSettings() : db().settings) || {};      // server mode: the server's copy, never this browser's old demo values
       Object.keys(d).forEach((k) => { d[k] = { ...d[k], ...(s[k] || {}) }; });
       return d;
     },
+    /* server mode: sent to the server (resolves true/false); the settings page uses this so it only says "saved" when it was */
+    async save(section, patch) {
+      if (!API) { this.set(section, patch); return true; }
+      let r; try { r = await api("PUT", "/settings/" + encodeURIComponent(section), patch); } catch { Sync._say("Can't reach the server. Nothing was saved."); return false; }
+      if (r.status === 401) { try { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); } catch {} return false; }
+      let j = {}; try { j = (await r.json()) || {}; } catch {}
+      if (!r.ok) { Sync._say(j.message || (j.errors && Object.values(j.errors)[0] && Object.values(j.errors)[0][0]) || `The server did not accept that (${r.status}).`); return false; }
+      const cur = readSrvSettings() || {}; cur[section] = j[section]; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cur)); } catch {}
+      return true;
+    },
+    /* server mode: fetch the server's settings into the cache. Fires "us-admin-settings" when they differ from what this browser had. */
+    async load() {
+      if (!API) return false;
+      let r; try { r = await api("GET", "/settings"); } catch { return false; }
+      if (r.status === 401) { try { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); } catch {} return false; }
+      if (!r.ok) return false;
+      let j = {}; try { j = (await r.json()) || {}; } catch {}
+      const next = JSON.stringify(j.settings || {}); let was = null; try { was = localStorage.getItem(SETTINGS_KEY); } catch {}
+      try { localStorage.setItem(SETTINGS_KEY, next); } catch {}
+      if (was !== next) { try { document.dispatchEvent(new CustomEvent("us-admin-settings")); } catch {} }
+      return true;
+    },
     set(section, patch) {
+      if (API) { this.save(section, patch); return; }
       const d = db(); d.settings = d.settings || {};
       d.settings[section] = { ...(d.settings[section] || {}), ...patch };
       save();
@@ -207,9 +269,15 @@
       d.audit.unshift(entry);
       if (d.audit.length > 800) d.audit.length = 800;
       save();
+      if (API && who && who.id) AuditApi.push(entry, who.id);       // System entries (no person) are not sent: the server would stamp the wrong name
       return entry;
     },
-    list() { return db().audit; },
+    /* server mode: the server's log once loaded (with the undo links of this browser's own entries); otherwise this browser's list */
+    list() {
+      if (API && AuditApi.srv) { const u = {}; db().audit.forEach((a) => { if (a.undo) u[a.id] = a.undo; }); return AuditApi.srv.map((a) => (u[a.id] ? { ...a, undo: u[a.id] } : a)); }
+      return db().audit;
+    },
+    load() { return AuditApi.load(); },
   };
 
   /* ---------------------------------------------------------------
@@ -1011,7 +1079,7 @@
         }).catch(() => {});
       }
       Admin.autoPurge();
-      if (API) setTimeout(() => Sync.pull(), 0);       // after the page has built its tables, so they can refresh
+      if (API) setTimeout(() => { AdminSettings.load(); AuditApi.flush(); Sync.pull(); }, 0);       // after the page has built its tables, so they can refresh
       return true;
     },
     after(active) {
@@ -1133,5 +1201,5 @@
     clear(commentId) { const d = db(); d.mod.cleared = d.mod.cleared || {}; d.mod.cleared[commentId] = true; save(); },
   };
 
-  Object.assign(window, { StaffApi, AdminSync: Sync, esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
+  Object.assign(window, { StaffApi, AuditApi, AdminSync: Sync, esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
 })();

@@ -29,6 +29,7 @@ const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "supe
 const signedIn = () => ({ us_admin_server_user: JSON.stringify(user), us_admin_session: JSON.stringify({ staffId: "usr-1", at: Date.now(), last: Date.now() }) });
 const reqs = []; let mode = "ok", serverList = [], seriesList = [], lectureList = [], bookList = [], topicList = [];
 const server = (url, o) => {
+  if (/\/audit$/.test(url)) return res(200, { ok: true });      // the audit log is its own channel (tools/test-admin-audit.js)
   reqs.push({ m: o.method || "GET", url, body: o.body ? JSON.parse(o.body) : null });
   if (mode === "offline") return Promise.reject(new Error("offline"));
   const lists = () => (/\/series$/.test(url) ? { series: seriesList } : /\/lectures$/.test(url) ? { lectures: lectureList } : /\/books$/.test(url) ? { books: bookList } : /\/topics$/.test(url) ? { topics: topicList } : { sheikhs: serverList });

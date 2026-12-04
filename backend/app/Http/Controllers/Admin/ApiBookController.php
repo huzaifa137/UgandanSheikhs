@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Album;
 use App\Models\Book;
+use App\Services\AdminSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,6 @@ use Illuminate\Validation\Rule;
  */
 class ApiBookController extends Controller
 {
-    private const SHEIKH_NEEDS_REVIEW = true;
 
     /** UI field -> column */
     private const FIELDS = ['title' => 'title', 'titleAr' => 'title_ar', 'subtitle' => 'subtitle', 'subtitleAr' => 'subtitle_ar',
@@ -185,7 +185,7 @@ class ApiBookController extends Controller
         if (!$old && !isset($out['status'])) $out['status'] = 'Draft';       // the column's default is Published
         if (!$this->staff($u)) {
             unset($out['featured']);
-            if (self::SHEIKH_NEEDS_REVIEW && ($out['status'] ?? 'Draft') !== 'Draft') {
+            if (AdminSettings::requireReview() && ($out['status'] ?? 'Draft') !== 'Draft') {
                 abort_unless($out['status'] === $old?->status, 403, 'A review is required: save it as a draft and an editor will publish it.');
             }
         }

@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\ApiAuditController;
 use App\Http\Controllers\Admin\ApiAuthController;
 use App\Http\Controllers\Admin\ApiBookController;
 use App\Http\Controllers\Admin\ApiLectureController;
 use App\Http\Controllers\Admin\ApiSeriesController;
+use App\Http\Controllers\Admin\ApiSettingsController;
 use App\Http\Controllers\Admin\ApiSheikhController;
 use App\Http\Controllers\Admin\ApiStaffController;
 use App\Http\Controllers\Admin\ApiTopicController;
@@ -60,6 +62,10 @@ Route::prefix('api/admin')->group(function () {
         Route::patch('staff/{id}', [ApiStaffController::class, 'update']);
         Route::delete('staff/{id}', [ApiStaffController::class, 'destroy']);
         Route::post('staff/{id}/password', [ApiStaffController::class, 'resetPassword'])->middleware('throttle:10,1');
+        Route::get('settings', [ApiSettingsController::class, 'index']);
+        Route::put('settings/{section}', [ApiSettingsController::class, 'update']);
+        Route::get('audit', [ApiAuditController::class, 'index']);
+        Route::post('audit', [ApiAuditController::class, 'store'])->middleware('throttle:60,1');
         Route::post('export', [ApiSheikhController::class, 'export'])->middleware('throttle:6,1');
     });
 });

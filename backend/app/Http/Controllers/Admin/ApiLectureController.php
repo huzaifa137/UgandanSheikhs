@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Album;
 use App\Models\Track;
+use App\Services\AdminSettings;
 use App\Services\LectureOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,6 @@ use Illuminate\Validation\Rule;
 class ApiLectureController extends Controller
 {
     /** matches the admin UI default "uploads.requireReview"; becomes a stored setting in 4c-3 */
-    private const SHEIKH_NEEDS_REVIEW = true;
 
     private function me()
     {
@@ -204,7 +204,7 @@ class ApiLectureController extends Controller
 
         $status = $out['status'] ?? null;
         $was = $old ? $this->status($old) : null;
-        if (self::SHEIKH_NEEDS_REVIEW && !$this->staff($u) && $status !== null && $status !== 'Draft') {
+        if (AdminSettings::requireReview() && !$this->staff($u) && $status !== null && $status !== 'Draft') {
             abort_unless($status === $was, 403, 'A review is required: save it as a draft and an editor will publish it.');
         }
         $at = !empty($d['publishAt']) ? Carbon::parse($d['publishAt'])->utc()->format('Y-m-d H:i:s') : null;
@@ -212,7 +212,7 @@ class ApiLectureController extends Controller
             $at = $at ?? ($old->publish_at ?? null);
             abort_if($at === null, 422, 'A scheduled lecture needs a publish date.');
             // a sheikh account may not move the time of a schedule an editor approved
-            abort_if(self::SHEIKH_NEEDS_REVIEW && !$this->staff($u) && $old && $at !== $old->publish_at, 403, 'Only an editor can change the publish time.');
+            abort_if(AdminSettings::requireReview() && !$this->staff($u) && $old && $at !== $old->publish_at, 403, 'Only an editor can change the publish time.');
             $out['publish_at'] = $at;
         } elseif ($status !== null) {
             $out['publish_at'] = null;

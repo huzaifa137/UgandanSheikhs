@@ -167,6 +167,14 @@
     document.querySelectorAll(".switch[role=switch]").forEach((b) => { if (b.id !== "theme-system-switch") b.addEventListener("click", () => sw(b.id, !swOn(b.id))); });
     const log = (label, detail) => Audit.log({ action: "Changed settings", kind: "settings", label, detail: detail || "" });
 
+    /* ---- server mode: settings live in MySQL; the browser backup/reset of demo data does not apply ---- */
+    const SERVER = AdminSync.on;
+    if (SERVER) {
+      const nv = document.querySelector('#settings-nav a[data-target="data"]'); if (nv) nv.style.display = "none";
+      setTimeout(() => { try { sessionStorage.removeItem("us_settings_rl"); } catch {} }, 4000);
+      document.addEventListener("us-admin-settings", () => { try { if (sessionStorage.getItem("us_settings_rl")) return; sessionStorage.setItem("us_settings_rl", "1"); } catch {} location.reload(); });     // the server's values arrived after this page painted
+    }
+
     /* ---- navigation ---- */
     function show(name) {
       document.querySelectorAll("#settings-nav a").forEach((l) => l.classList.toggle("active", l.dataset.target === name));
@@ -174,7 +182,7 @@
       if (history.replaceState) history.replaceState(null, "", `#${name}`);
     }
     document.querySelectorAll("#settings-nav a").forEach((l) => l.addEventListener("click", () => show(l.dataset.target)));
-    if (location.hash && document.querySelector(`.settings-section[data-section="${location.hash.slice(1)}"]`)) show(location.hash.slice(1));
+    if (location.hash && !(SERVER && location.hash === "#data") && document.querySelector(`.settings-section[data-section="${location.hash.slice(1)}"]`)) show(location.hash.slice(1));
 
     /* ---- branding ---- */
     let logo = S().branding.logo;
@@ -182,12 +190,12 @@
     $("b-logo-limit").textContent = `PNG, JPG or WebP up to ${S().uploads.maxImageMB} MB. A square image works best.`;
     $("b-logo").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; const err = Upload.checkImage(f); if (err) { e.target.value = ""; return toast(err, "warning"); } try { logo = await Upload.imageToDataURL(f, { maxSide: 256 }); $("b-logo-img").src = logo; $("b-logo-note").textContent = `New logo ready: ${f.name}. Save to apply.`; } catch (x) { toast(x.message, "warning"); } });
     $("b-logo-reset").addEventListener("click", () => { logo = ""; $("b-logo-img").src = "../img/logo-mark-blue.png"; $("b-logo-note").textContent = "Built-in logo. Save to apply."; });
-    $("b-save").addEventListener("click", () => {
+    $("b-save").addEventListener("click", async () => {
       $("e-bname").textContent = $("e-bmail").textContent = "";
       const name = $("b-name").value.trim(), mail = $("b-mail").value.trim();
       if (name.length < 2) { $("e-bname").textContent = "Enter the platform name."; return $("b-name").focus(); }
       if (mail && !/^\S+@\S+\.\S+$/.test(mail)) { $("e-bmail").textContent = "Enter a valid email."; return $("b-mail").focus(); }
-      AdminSettings.set("branding", { siteName: name, tagline: $("b-tag").value.trim(), supportEmail: mail, logo }); log("Branding", `${name}${logo ? ", custom logo" : ""}`); toast("Branding saved. It shows on every page after a reload.", "success");
+      if (!(await AdminSettings.save("branding", { siteName: name, tagline: $("b-tag").value.trim(), supportEmail: mail, logo }))) return; log("Branding", `${name}${logo ? ", custom logo" : ""}`); toast("Branding saved. It shows on every page after a reload.", "success");
     });
 
     /* ---- uploads ---- */
@@ -195,18 +203,18 @@
     let fmts = S().uploads.audioFormats.slice();
     function paintUploads() { const u = S().uploads; $("u-audio").value = u.maxAudioMB; $("u-pdf").value = u.maxPdfMB; $("u-img").value = u.maxImageMB; sw("u-review", u.requireReview); $("u-formats").innerHTML = FORMATS.map((f) => `<button type="button" class="chip-btn ${fmts.includes(f) ? "on" : ""}" data-f="${f}" aria-pressed="${fmts.includes(f)}">${f.toUpperCase()}</button>`).join(""); }
     $("u-formats").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; fmts = fmts.includes(b.dataset.f) ? fmts.filter((x) => x !== b.dataset.f) : [...fmts, b.dataset.f]; paintUploads(); });
-    $("u-save").addEventListener("click", () => {
+    $("u-save").addEventListener("click", async () => {
       const a = Number($("u-audio").value), p = Number($("u-pdf").value), i = Number($("u-img").value); $("e-uploads").textContent = "";
       if (!(a >= 1 && a <= 2000) || !(p >= 1 && p <= 500) || !(i >= 1 && i <= 50)) { $("e-uploads").textContent = "Limits must be whole numbers: audio 1 to 2000, PDF 1 to 500, image 1 to 50."; return; }
       if (!fmts.length) { $("e-uploads").textContent = "Allow at least one audio format."; return; }
-      AdminSettings.set("uploads", { maxAudioMB: Math.round(a), maxPdfMB: Math.round(p), maxImageMB: Math.round(i), audioFormats: fmts, requireReview: swOn("u-review") }); log("Upload limits", `audio ${a} MB, PDF ${p} MB, image ${i} MB, ${fmts.join("/")}`); toast("Upload limits saved", "success");
+      if (!(await AdminSettings.save("uploads", { maxAudioMB: Math.round(a), maxPdfMB: Math.round(p), maxImageMB: Math.round(i), audioFormats: fmts, requireReview: swOn("u-review") }))) return; log("Upload limits", `audio ${a} MB, PDF ${p} MB, image ${i} MB, ${fmts.join("/")}`); toast("Upload limits saved", "success");
     });
 
     /* ---- audio ---- */
     function est() { const k = Number($("a-bitrate").value), mb = (k * 1000 * 3600) / 8 / 1048576 * (swOn("a-mono") ? 0.5 : 1); $("a-est").textContent = `One hour of audio is about ${mb.toFixed(0)} MB at this setting.`; }
     function paintAudio() { const a = S().audio; $("a-bitrate").value = String(a.bitrate); sw("a-low", a.lowBandwidth); sw("a-norm", a.normalize); sw("a-mono", a.mono); $("a-dl").value = a.downloadQuality; est(); }
     $("a-bitrate").addEventListener("change", est); $("a-mono").addEventListener("click", est);
-    $("a-save").addEventListener("click", () => { AdminSettings.set("audio", { bitrate: Number($("a-bitrate").value), lowBandwidth: swOn("a-low"), normalize: swOn("a-norm"), mono: swOn("a-mono"), downloadQuality: $("a-dl").value }); log("Audio quality", `${$("a-bitrate").value} kbps`); toast("Audio settings saved", "success"); });
+    $("a-save").addEventListener("click", async () => { if (!(await AdminSettings.save("audio", { bitrate: Number($("a-bitrate").value), lowBandwidth: swOn("a-low"), normalize: swOn("a-norm"), mono: swOn("a-mono"), downloadQuality: $("a-dl").value }))) return; log("Audio quality", `${$("a-bitrate").value} kbps`); toast("Audio settings saved", "success"); });
 
     /* ---- email templates ---- */
     const SAMPLE = { name: "Aisha", site: S().branding.siteName, link: "https://example.org/…", reason: "Please keep comments respectful.", item: "Sincerity in Worship", sheikh: "Hamza Kayiira", period: "weekly", scope: "by sheikh", table: "Hamza Kayiira   Plays: 12K   Downloads: 1.4K" };
@@ -219,26 +227,26 @@
     function prevMail() { $("m-prev").innerHTML = `<div class="subj">${esc(fillT($("m-subject").value))}</div>${esc(fillT($("m-body").value))}`; }
     $("m-pick").addEventListener("change", paintMail); $("m-subject").addEventListener("input", prevMail); $("m-body").addEventListener("input", prevMail);
     $("m-vars").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; const ta = $("m-body"), s = ta.selectionStart, t = `{{${b.dataset.v}}}`; ta.value = ta.value.slice(0, s) + t + ta.value.slice(ta.selectionEnd); ta.focus(); ta.selectionStart = ta.selectionEnd = s + t.length; prevMail(); });
-    $("m-save").addEventListener("click", () => {
+    $("m-save").addEventListener("click", async () => {
       const t = AdminSettings.TEMPLATES.find((x) => x.id === $("m-pick").value); $("e-mail").textContent = "";
       if (!$("m-subject").value.trim() || !$("m-body").value.trim()) { $("e-mail").textContent = "Subject and message can't be empty."; return; }
       const unknown = [...($("m-subject").value + $("m-body").value).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).filter((v) => !t.vars.includes(v));
       if (unknown.length) { $("e-mail").textContent = `Unknown variable: {{${unknown[0]}}}. Use the buttons above.`; return; }
-      const all = { ...S().email.templates, [t.id]: { subject: $("m-subject").value.trim(), body: $("m-body").value } }; AdminSettings.set("email", { templates: all }); log("Email template", t.name); toast("Template saved", "success"); paintMail();
+      const all = { ...S().email.templates, [t.id]: { subject: $("m-subject").value.trim(), body: $("m-body").value } }; if (!(await AdminSettings.save("email", { templates: all }))) return; log("Email template", t.name); toast("Template saved", "success"); paintMail();
     });
-    $("m-reset").addEventListener("click", async () => { const id = $("m-pick").value; if (!(await Confirm.ask({ title: "Reset this template?", body: "Your wording is replaced by the original text.", confirmText: "Reset", tone: "danger" }))) return; const all = { ...S().email.templates }; delete all[id]; AdminSettings.set("email", { templates: all }); log("Email template reset", id); paintMail(); toast("Template reset", "success"); });
+    $("m-reset").addEventListener("click", async () => { const id = $("m-pick").value; if (!(await Confirm.ask({ title: "Reset this template?", body: "Your wording is replaced by the original text.", confirmText: "Reset", tone: "danger" }))) return; const all = { ...S().email.templates }; delete all[id]; if (!(await AdminSettings.save("email", { templates: all }))) return; log("Email template reset", id); paintMail(); toast("Template reset", "success"); });
     $("m-test").addEventListener("click", () => { Audit.log({ action: "Sent a test email", kind: "settings", label: $("m-pick").selectedOptions[0].text, detail: AdminAuth.me().email }); toast(`Test email recorded for ${AdminAuth.me().email} (prototype: nothing is really sent)`, "success"); });
 
     /* ---- maintenance ---- */
     const localDT = (iso) => { if (!iso) return ""; const d = new Date(iso); if (isNaN(d)) return ""; const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
     function paintMaint() { const m = S().maintenance; sw("mt-on", m.on); $("mt-title").value = m.title; $("mt-msg").value = m.message; $("mt-until").value = localDT(m.until); $("mt-admins").checked = m.allowAdmins; $("mt-state").textContent = m.on ? "ON. Listeners currently see the maintenance page." : "OFF. The site is open to everyone."; }
     $("mt-on").addEventListener("click", async () => { /* the generic handler already toggled it; confirm turning ON */ if (swOn("mt-on") && !S().maintenance.on) { if (!(await Confirm.ask({ title: "Turn maintenance mode on?", body: "Listeners will see a “back soon” page until you turn it off. Save to apply.", confirmText: "Turn on", tone: "danger" }))) sw("mt-on", false); } });
-    $("mt-save").addEventListener("click", () => { const on = swOn("mt-on"), was = S().maintenance.on; AdminSettings.set("maintenance", { on, title: $("mt-title").value.trim() || "We'll be right back", message: $("mt-msg").value.trim(), until: $("mt-until").value ? new Date($("mt-until").value).toISOString() : "", allowAdmins: $("mt-admins").checked }); log("Maintenance mode", on === was ? "Edited message" : on ? "Turned ON" : "Turned OFF"); toast(on ? "Maintenance mode is ON" : "Saved", on ? "warning" : "success"); paintMaint(); });
+    $("mt-save").addEventListener("click", async () => { const on = swOn("mt-on"), was = S().maintenance.on; if (!(await AdminSettings.save("maintenance", { on, title: $("mt-title").value.trim() || "We'll be right back", message: $("mt-msg").value.trim(), until: $("mt-until").value ? new Date($("mt-until").value).toISOString() : "", allowAdmins: $("mt-admins").checked }))) return; log("Maintenance mode", on === was ? "Edited message" : on ? "Turned ON" : "Turned OFF"); toast(on ? "Maintenance mode is ON" : "Saved", on ? "warning" : "success"); paintMaint(); });
     $("mt-preview").addEventListener("click", () => Confirm.ask({ title: $("mt-title").value || "We'll be right back", body: `<p>${esc($("mt-msg").value)}</p>${$("mt-until").value ? `<p class="small muted" style="margin-top:8px;">Expected back: ${esc(new Date($("mt-until").value).toLocaleString())}</p>` : ""}`, confirmText: "Close", tone: "primary" }));
 
     /* ---- security ---- */
     function paintSec() { const s = S().security; $("s-timeout").value = String(s.timeoutMin); $("s-trash").value = String(s.trashDays); sw("s-confirm", s.confirmDestructive); $("s-pass").value = s.minPassword; }
-    $("s-save").addEventListener("click", () => { const p = Number($("s-pass").value); if (!(p >= 8 && p <= 64)) return toast("Password length must be 8 to 64", "warning"); AdminSettings.set("security", { timeoutMin: Number($("s-timeout").value), trashDays: Number($("s-trash").value), confirmDestructive: swOn("s-confirm"), minPassword: p }); log("Security", `timeout ${$("s-timeout").value} min, trash ${$("s-trash").value} days`); toast("Security settings saved", "success"); });
+    $("s-save").addEventListener("click", async () => { const p = Number($("s-pass").value); if (!(p >= 8 && p <= 64)) return toast("Password length must be 8 to 64", "warning"); if (!(await AdminSettings.save("security", { timeoutMin: Number($("s-timeout").value), trashDays: Number($("s-trash").value), confirmDestructive: swOn("s-confirm"), minPassword: p }))) return; log("Security", `timeout ${$("s-timeout").value} min, trash ${$("s-trash").value} days`); toast("Security settings saved", "success"); });
 
     /* ---- backup & reset ---- */
     $("d-export").addEventListener("click", () => { const o = AdminDB.get(); adminDownload(`ugandan-sheikhs-admin-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ admin: o, books: BookAdminStore.get() }, null, 2), "application/json"); Audit.log({ action: "Exported", kind: "export", label: "Admin backup" }); toast("Backup downloaded", "success"); });

@@ -42,7 +42,7 @@ class ApiAuthController extends Controller
         if (!$u || $u->status !== 'Active') {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
-        $d = $r->validate(['current' => 'required|string', 'password' => 'required|string|min:10|max:200']);
+        $d = $r->validate(['current' => 'required|string', 'password' => 'required|string|min:' . \App\Services\AdminSettings::minPassword() . '|max:200']);
         if (!Hash::check($d['current'], $u->password)) {
             return response()->json(['message' => 'The current password is wrong.'], 422);
         }
