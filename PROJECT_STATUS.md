@@ -49,7 +49,10 @@ artistcamp/            the app UI (webDir for Capacitor)  -> css/, js/, img/, fo
   js/theme.js          themes: ocean (default, blue), dark (Emerald Night, green), light (Ivory). Also syncs theme to the Android shell
   index.html           contains the themed launch splash (Android app only)
 tools/test-catalog.js    `node tools/test-catalog.js` — runs the real boot + data.js in a fake browser (12 checks). Run it after touching data.js/catalog.*
-tools/catalog-sample.json  example catalog (schema 1) used by the test
+tools/catalog-sample.json  tiny example catalog (schema 1) used by the test
+tools/catalog-seed.json    FULL catalog made from the sample data (`node tools/export-sample-catalog.js`); loaded by the Laravel seeder
+tools/validate-catalog.js  `node tools/validate-catalog.js file.json` checks ids and links before publishing
+backend/                   Laravel drop-in kit (migration, CatalogCodec, catalog:export, seeder, tests) — read backend/README.md
 android/               Capacitor Android project (committed)
   app/src/main/java/com/ugandansheikhs/app/
      MainActivity.java       registers ThemeBridge, applies saved theme colour at start
@@ -75,18 +78,24 @@ PROJECT_STATUS.md      this file
 
 - [x] **Step 1 — Capacitor shell + CI APK build** (UI unchanged, runs from inside the APK).
 - [x] **Step 2 — Offline-proof UI**: self-hosted fonts (Inter, Amiri latin+arabic), reader top-bar fix (removed `viewport-fit=cover` from `reader.html`), safe areas, app icon, light status-bar icons.
-- [~] **Step 2b — Themed splash + handoff file** *(2b applied; flicker fix in the 2c patch below; **not yet verified on a real device**)*
+- [x] **Step 2b/2c — Themed splash + flicker fix** *(verified on device 2026-12-04)*
+- [~] **Step 2b (old note) — Themed splash + handoff file** *(2b applied; flicker fix in the 2c patch below; **not yet verified on a real device**)*
   - Splash follows saved theme: ocean → blue bg + blue logo; dark/light → that theme's bg + **green** logo. Shown once per app start, Android app only.
   - Native splash is intentionally plain colour (no logo) — the old native logo was blurry (low-res icon upscaled).
   - `ThemeBridge` native plugin colours the status-bar strip per theme and restores it on next launch.
   - **Owner to confirm**: splash colour/logo per theme, sharpness, status-bar strip colour, icon legible in light theme.
   - **2c fix (flicker/shake)**: logo now fixed 160px, NO scale animation, fades in only after the window stops resizing + image decoded; page underneath hidden while splash shows; native theme/system-bar sync is held back until the splash is gone and never sent twice (`theme.js`). If it still moves, look at `insetsHandling` in `capacitor.config.json` next.
-- [~] **Step 3 — Catalog layer** *(code + tests done; **not yet verified on a device**; no real catalog exists until Step 4)*
+- [x] **Step 3 — Catalog layer** *(verified on device 2026-12-04; shows sample data until a real catalog is shipped)*
   - `catalog.boot.js` / `catalog.refresh.js` / `catalog.bundle.js` added; `data.js` wraps its arrays; tags added to the 39 pages that load `data.js` (admin pages use `../js/`). **Any NEW page that loads `data.js` must also load `catalog.bundle.js` + `catalog.boot.js` before it and `catalog.refresh.js` (defer) after.**
   - Rules: real catalog replaces artists+albums+tracks **together** (all-or-nothing; needs ≥1 artist and ≥1 lecture); books/genres replaced if present; otherwise sample data stays. Higher `version` wins; catalogs with a higher `schema` than the app supports are ignored.
   - Catalog text is sanitised on load (`<` `>` stripped, `javascript:` URLs dropped).
   - **Still to do**: put real mirror URLs in `catalog.refresh.js` (`MIRRORS`) once Step 4 hosts exist; set `"complete": true` in the production catalog so sample data can never show.
-- [ ] **Step 4 — Laravel + MySQL backend**: migrations (artists, albums/series, tracks, books, genres, users…), admin panel wiring, API for optional features, `php artisan catalog:export` (writes `public/catalog.json` + `mobile/artistcamp/js/catalog.bundle.js`), hosting + mirrors. JSON field names must match what the UI pages already read.
+- [~] **Step 4 — Laravel + MySQL backend** *(in slices)*
+  - [x] **4a (done, tested without Laravel)**: `backend/` drop-in kit: migration for catalog tables (string ids), `CatalogCodec` (catalog.json <-> rows, publishing rules), `php artisan catalog:export` (writes `public/catalog.json` + `artistcamp/js/catalog.bundle.js`), `CatalogSeeder` (loads the sample catalog), `tools/export-sample-catalog.js`, `tools/validate-catalog.js`, `backend/tests/catalog_roundtrip.php`. See `backend/README.md`.
+  - [ ] **4b**: create the Laravel project, run migrate + seed + export for real (**the Artisan command and migration were only PHP-linted here, never run inside Laravel: expect small fixes**), put the project in its own private repo, `.env` with `CATALOG_MOBILE_PATH`.
+  - [ ] **4c**: admin login + CRUD pages for sheikhs, series, lectures, books (wire `artistcamp/admin/*.html` ideas into Blade), publish/unpublish, "Export catalog" button.
+  - [ ] **4d**: hosting + mirrors (Vercel/GitHub Pages/Cloudflare) serving `catalog.json`; fill `MIRRORS` in `js/catalog.refresh.js`; catalog signing (see section 7.2).
+  - Optional extras later: users, comments, likes sync (must fail gracefully offline).
 - [ ] **Step 5 — Audio & files**: Opus pipeline; `js/media.js` (resolve local file → bundled → mirrors); download manager with `@capacitor/filesystem` (`downloads.html`); import lecture from file (WhatsApp/Bluetooth sharing); fix **Download PDF / Share this page** in `reader.html` (WebView ignores normal download links → use Filesystem + Share).
 - [ ] **Step 6 — Release prep**: signing keystore (backed up in 3+ places, **never committed**), signed **AAB** workflow with GitHub Secrets, Play App Signing, Play Console listing (privacy policy, Data safety form, screenshots), **Play Asset Delivery** packs for core audio.
 - [ ] **Step 7 — Longevity & succession**: organisation Play account with multiple owners (e.g. UMSC), yearly **targetSdk update runbook** (Google hides apps that fall behind), keystore custody plan, public repo + Internet Archive copy of content, signed APK on GitHub Releases as sideload backup, written bus-factor doc.
@@ -137,6 +146,7 @@ PROJECT_STATUS.md      this file
 
 ## 9. Update log (newest first)
 
+- **2026-12-04** — Step 4a: `backend/` Laravel kit (catalog tables, `CatalogCodec`, `catalog:export`, seeder), full seed catalog from the sample data, validator, PHP round-trip test, 3 more app tests. Steps 2c + 3 verified on device by the owner.
 - **2026-12-04** — Step 2c + Step 3: splash flicker fix (static logo, no animation, wait for window to settle, native sync deferred + deduped); catalog layer (`catalog.boot/refresh/bundle.js`, `data.js` wrapper, tags on 39 pages, small-catalog crash fixes in `data.js`/`admin-core.js`/`admin/dashboard.html`), `tools/test-catalog.js`, CORS header for `/catalog.json`, new section 7 "Serious things to consider".
 - **2026-12-04** — Step 2b: themed splash (`index.html`), `ThemeBridge` native plugin + `theme.js` sync, neutral native splash, added this file.
 - **2026-12-03** — Step 2: self-hosted fonts, reader top-bar fix, icon/splash assets, `capacitor.config.json` system-bar settings.

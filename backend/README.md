@@ -1,0 +1,34 @@
+# Ugandan Sheikhs — Laravel backend kit (Step 4, slice 1)
+
+A drop-in for a **fresh Laravel 11/12 project**. It adds the catalog database and the command that publishes the
+catalog the app reads. Nothing here is needed by the app at run time: the app only ever reads `catalog.json`.
+
+## Install (PowerShell, one command per line)
+```
+composer create-project laravel/laravel ugandan-sheikhs-admin
+cd ugandan-sheikhs-admin
+```
+Copy the contents of this `backend/` folder over the new project (keep the folder structure):
+`app/`, `config/`, `database/`. Then in `.env` set your MySQL details and the path of the mobile repo:
+```
+DB_CONNECTION=mysql
+DB_DATABASE=ugandan_sheikhs
+CATALOG_MOBILE_PATH=C:\path\to\UgandanSheikhs
+```
+```
+php artisan migrate
+php artisan db:seed --class=CatalogSeeder
+php artisan catalog:export
+```
+`catalog:export` writes `public/catalog.json` (upload to every mirror) and
+`<mobile repo>/artistcamp/js/catalog.bundle.js` (ships inside the APK). Commit + push the mobile repo to build a new APK.
+
+## Rules (do not break)
+- **Ids are text** (`ssenjala`, `alb-21`, `trk-53`, `book-1`) and are permanent: phones store likes/history by id.
+- Catalog field names only ever get **added**, never renamed (`schema` stays 1). See `PROJECT_STATUS.md` section 7.
+- Only rows with `status = Published`, not soft-deleted, and `publish_at` in the past are exported. Unpublishing a sheikh removes their series and lectures from the catalog too.
+- `php backend/tests/catalog_roundtrip.php` (no Laravel needed) proves seed → database rows → catalog gives back the same catalog. Run it after touching `CatalogCodec.php`.
+
+## What is NOT built yet (next slices)
+Admin panel wiring (CRUD pages), login/auth, uploads and Opus pipeline (Step 5), users/comments/likes, hosting + mirrors.
+Eloquent models are not needed for the export; add them with the admin CRUD slice.

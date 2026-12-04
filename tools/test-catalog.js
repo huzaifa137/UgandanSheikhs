@@ -43,5 +43,11 @@ ok(r.get("USCatalog.source") === "mock", "catalog with a newer schema is ignored
 r = run({ bundle: Object.assign({}, sample, { tracks: [] }) });
 ok(r.get("USCatalog.applied") === false && r.get("ARTISTS.length") === 10, "catalog without lectures does not half-replace the mock data");
 
+const seed = JSON.parse(fs.readFileSync(path.join(__dirname, "catalog-seed.json"), "utf8"));
+r = run({ bundle: seed });
+ok(r.get("USCatalog.applied") && r.get("ARTISTS.length") === 10 && r.get("TRACKS.length") === 60 && r.get("ALBUMS.length") === 21 && r.get("BOOKS.length") === 1, "full seed catalog (what the Laravel export produces) loads: 10 sheikhs, 21 series, 60 lectures, 1 book");
+ok(r.get("lecturesOfBook(BOOKS[0]).length") === 8 && r.get("booksOfSeries(ALBUMS.find((a) => a.id === 'alb-21')).length") === 1 && r.get("seriesOf(TRACKS[59]).id") === "alb-21", "book links, series books and lecture sync data survive the catalog");
+ok(r.get("ARTISTS[0].img").endsWith("img/sheikhs/hamza-kayiira.jpg") && r.get("TRACKS[0].art").startsWith("data:"), "relative image paths resolved, missing artwork generated");
+
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);
