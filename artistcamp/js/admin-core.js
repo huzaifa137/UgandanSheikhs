@@ -74,8 +74,25 @@
     if (method !== "GET") { opt.headers["Content-Type"] = "application/json"; opt.headers["X-XSRF-TOKEN"] = xsrf(); if (body) opt.body = JSON.stringify(body); }
     return fetch(API + path, opt);
   }
+  /* Staff accounts on the server (super admin only; the server checks every request). Each call resolves { ok, data, message }. */
+  const StaffApi = {
+    list: null,
+    async _do(method, path, body) {
+      let r; try { r = await api(method, path, body); } catch { return { ok: false, message: "Can't reach the server." }; }
+      if (r.status === 401) { try { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); } catch {} return { ok: false, message: "Session expired." }; }
+      let j = {}; try { j = (await r.json()) || {}; } catch {}
+      if (r.ok) return { ok: true, data: j };
+      return { ok: false, message: j.message || (j.errors && Object.values(j.errors)[0] && Object.values(j.errors)[0][0]) || `The server did not accept that (${r.status}).` };
+    },
+    async load() { const r = await this._do("GET", "/staff"); if (r.ok) this.list = r.data.staff || []; return r; },
+    async create(o) { const r = await this._do("POST", "/staff", o); if (r.ok) { const { tempPassword, ...row } = r.data; this.list = [...(this.list || []), row]; } return r; },
+    async update(id, o) { const r = await this._do("PATCH", "/staff/" + encodeURIComponent(id), o); if (r.ok) this.list = (this.list || []).map((x) => (x.id === id ? r.data : x)); return r; },
+    async remove(id) { const r = await this._do("DELETE", "/staff/" + encodeURIComponent(id)); if (r.ok) this.list = (this.list || []).filter((x) => x.id !== id); return r; },
+    resetPassword(id) { return this._do("POST", "/staff/" + encodeURIComponent(id) + "/password"); },
+    changePassword(current, password) { return this._do("POST", "/password", { current, password }); },
+  };
   function staffList() {
-    if (API) { const u = readServerUser(); return u ? [u] : []; }
+    if (API) { if (StaffApi.list) return StaffApi.list; const u = readServerUser(); return u ? [u] : []; }
     const d = db(); if (!d.staff) { d.staff = seedStaff(); save(); } return d.staff;
   }
   function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
@@ -622,11 +639,11 @@
       const r = await this._open(`
         <h3>${esc(o.title || "")}</h3>
         ${o.body ? `<div class="confirm-body">${o.body}</div>` : ""}
-        <div class="field" style="margin:12px 0 0;"><label>${esc(o.label || "")}</label>${o.multiline ? `<textarea class="textarea" data-prompt rows="4" placeholder="${esc(o.placeholder || "")}">${esc(o.value || "")}</textarea>` : `<input class="input" data-prompt value="${esc(o.value || "")}" placeholder="${esc(o.placeholder || "")}" />`}</div>
+        <div class="field" style="margin:12px 0 0;"><label>${esc(o.label || "")}</label>${o.multiline ? `<textarea class="textarea" data-prompt rows="4" placeholder="${esc(o.placeholder || "")}">${esc(o.value || "")}</textarea>` : `<input class="input" data-prompt type="${o.password ? "password" : "text"}" autocomplete="${o.password ? "new-password" : "off"}" value="${esc(o.value || "")}" placeholder="${esc(o.placeholder || "")}" />`}</div>
         <div class="confirm-actions"><button type="button" class="btn btn-ghost" data-no>Cancel</button><button type="button" class="btn btn-primary" data-yes>${esc(o.confirmText || "Save")}</button></div>`,
       (box, finish) => {
         const inp = box.querySelector("[data-prompt]");
-        const go = () => { const v = inp.value.trim(); if (!v && !o.allowEmpty) { inp.focus(); return; } finish(v); };
+        const go = () => { const v = o.password ? inp.value : inp.value.trim(); if (!v && !o.allowEmpty) { inp.focus(); return; } finish(v); };
         box.querySelector("[data-no]").addEventListener("click", () => finish(null));
         box.querySelector("[data-yes]").addEventListener("click", go);
         if (!o.multiline) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
@@ -1116,5 +1133,5 @@
     clear(commentId) { const d = db(); d.mod.cleared = d.mod.cleared || {}; d.mod.cleared[commentId] = true; save(); },
   };
 
-  Object.assign(window, { AdminSync: Sync, esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
+  Object.assign(window, { StaffApi, AdminSync: Sync, esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
 })();

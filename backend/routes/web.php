@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ApiBookController;
 use App\Http\Controllers\Admin\ApiLectureController;
 use App\Http\Controllers\Admin\ApiSeriesController;
 use App\Http\Controllers\Admin\ApiSheikhController;
+use App\Http\Controllers\Admin\ApiStaffController;
 use App\Http\Controllers\Admin\ApiTopicController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +54,12 @@ Route::prefix('api/admin')->group(function () {
         Route::patch('topics/{id}', [ApiTopicController::class, 'update']);
         Route::delete('topics/{id}', [ApiTopicController::class, 'destroy']);
         Route::post('topics/{id}/restore', [ApiTopicController::class, 'restore']);
+        Route::post('password', [ApiAuthController::class, 'password'])->middleware('throttle:6,1');
+        Route::get('staff', [ApiStaffController::class, 'index']);
+        Route::post('staff', [ApiStaffController::class, 'store']);
+        Route::patch('staff/{id}', [ApiStaffController::class, 'update']);
+        Route::delete('staff/{id}', [ApiStaffController::class, 'destroy']);
+        Route::post('staff/{id}/password', [ApiStaffController::class, 'resetPassword'])->middleware('throttle:10,1');
         Route::post('export', [ApiSheikhController::class, 'export'])->middleware('throttle:6,1');
     });
 });

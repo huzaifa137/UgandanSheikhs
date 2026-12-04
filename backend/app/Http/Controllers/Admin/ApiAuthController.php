@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 /** JSON sign-in for the admin UI (artistcamp/admin, copied to public/ui by `php artisan admin:ui`). Session cookie + CSRF. */
 class ApiAuthController extends Controller
@@ -32,6 +33,24 @@ class ApiAuthController extends Controller
         }
         $r->session()->regenerate();
         return response()->json($this->payload(Auth::user()));
+    }
+
+    /** a signed-in person changes their OWN password (also how a temporary password is replaced) */
+    public function password(Request $r)
+    {
+        $u = Auth::user();
+        if (!$u || $u->status !== 'Active') {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+        $d = $r->validate(['current' => 'required|string', 'password' => 'required|string|min:10|max:200']);
+        if (!Hash::check($d['current'], $u->password)) {
+            return response()->json(['message' => 'The current password is wrong.'], 422);
+        }
+        if ($d['password'] === $d['current']) {
+            return response()->json(['message' => 'Choose a different password.'], 422);
+        }
+        $u->forceFill(['password' => Hash::make($d['password'])])->save();
+        return response()->json(['ok' => true]);
     }
 
     public function logout(Request $r)
