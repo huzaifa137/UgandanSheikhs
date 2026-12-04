@@ -12,6 +12,7 @@ $kit = Join-Path $MobileRepo "backend"
 if (-not (Test-Path $kit)) { throw "backend kit not found at $kit" }
 
 composer create-project laravel/laravel $Project
+if ($LASTEXITCODE -ne 0) { throw "composer create-project failed" }
 Set-Location $Project
 
 Copy-Item -Recurse -Force (Join-Path $kit "app\*") "app\"
@@ -36,6 +37,9 @@ Write-Host "Create the empty MySQL database '$DbName' first (phpMyAdmin or: mysq
 Read-Host "Press Enter when the database exists"
 
 php artisan migrate --force
+if ($LASTEXITCODE -ne 0) { throw "migrate failed" }
 php artisan db:seed --class=CatalogSeeder --force
+if ($LASTEXITCODE -ne 0) { throw "seeder failed" }
 php artisan catalog:export
+if ($LASTEXITCODE -ne 0) { throw "catalog:export failed" }
 Write-Host "Done. public\catalog.json and the app bundle were written." -ForegroundColor Green
