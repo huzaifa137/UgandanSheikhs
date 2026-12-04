@@ -599,6 +599,7 @@ const ADMIN_DEFAULTS = () => ({
   mod: { banned: [], warnings: [], decisions: [], reports: {} },                  // moderation centre
   staff: null,                                                                    // staff accounts (seeded on first use)
   schedules: [],                                                                  // scheduled e-mail summaries
+  cache: { track: {}, members: {} },                                              // server mode: last known lectures and series lecture lists
   featured: null,                                                                 // curated homepage lists (admin/featured.html)
 });
 const AdminDB = {
@@ -608,7 +609,7 @@ const AdminDB = {
       let o = null;
       try { o = JSON.parse(localStorage.getItem(ADMIN_DB_KEY) || "null"); } catch { o = null; }
       const d = ADMIN_DEFAULTS();
-      this._o = { ...d, ...(o || {}), ent: { ...d.ent, ...((o && o.ent) || {}) }, created: { ...d.created, ...((o && o.created) || {}) }, mod: { ...d.mod, ...((o && o.mod) || {}) } };
+      this._o = { ...d, ...(o || {}), ent: { ...d.ent, ...((o && o.ent) || {}) }, created: { ...d.created, ...((o && o.created) || {}) }, mod: { ...d.mod, ...((o && o.mod) || {}) }, cache: { ...d.cache, ...((o && o.cache) || {}) } };
     }
     return this._o;
   },
@@ -629,6 +630,14 @@ const AdminDB = {
   db.created.book.forEach((b) => { if (!BOOKS.some((x) => x.id === b.id)) BOOKS.push(b); });
   (db.created.genre || []).forEach((g) => { if (!GENRES.some((x) => x.id === g.id)) GENRES.push(g); });
 
+  // 1b. server mode: the last copy of the lectures the server sent (local edits below still win)
+  Object.values(db.cache.track).forEach((c) => {
+    const { deleted, ...fields } = c;
+    const t = TRACKS.find((x) => x.id === c.id);
+    if (t) Object.assign(t, fields);
+    else TRACKS.push({ plays: 0, downloads: 0, likes: 0, explicit: false, downloadable: true, duration: 0, genre: "", description: "", artist: "", album: "", art: ART(`lecture-${c.id}`, 500, 500), ...fields });
+  });
+
   // 2. field patches
   Object.entries(db.ent).forEach(([kind, map]) => {
     Object.entries(map).forEach(([id, patch]) => { const row = (COLL[kind] || []).find((x) => x.id === id); if (row) Object.assign(row, patch); });
@@ -642,6 +651,8 @@ const AdminDB = {
     if (L.transcript) t.hasTranscript = true;
   });
   ALBUMS.forEach((a) => {
+    const known = db.cache.members[a.id];
+    if (known) { a.tracks = known.map((id) => TRACKS.find((t) => t.id === id)).filter(Boolean); a.tracks.forEach((t) => { t.album = a.title; }); }
     // new lectures join the series named on them
     a.tracks = a.tracks.filter((t) => !t.seriesId || t.seriesId === a.id);   // moved to another series (or to none)
     TRACKS.forEach((t) => { if (t.seriesId === a.id && !a.tracks.some((x) => x.id === t.id)) a.tracks.push(t); });
@@ -652,7 +663,7 @@ const AdminDB = {
   // 4. flags every row carries for the admin tables
   Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r.status = r.status || (kind === "comment" ? "Approved" : kind === "user" ? "Active" : "Published"); }));
   const trashed = new Set(db.trash.map((x) => `${x.kind}:${x.id}`));
-  Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r._del = trashed.has(`${kind}:${r.id}`); }));
+  Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r._del = trashed.has(`${kind}:${r.id}`) || (kind === "track" && !!(db.cache.track[r.id] || {}).deleted); }));
 
   // 5. listener pages only see live content
   if (!IS_ADMIN_PAGE) {

@@ -27,11 +27,11 @@ function browser({ api, fetchImpl, store = {} }) {
 const res = (status, body) => Promise.resolve({ status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) });
 const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "super_admin", status: "Active", sheikhId: null };
 const signedIn = () => ({ us_admin_server_user: JSON.stringify(user), us_admin_session: JSON.stringify({ staffId: "usr-1", at: Date.now(), last: Date.now() }) });
-const reqs = []; let mode = "ok", serverList = [], seriesList = [];
+const reqs = []; let mode = "ok", serverList = [], seriesList = [], lectureList = [];
 const server = (url, o) => {
   reqs.push({ m: o.method || "GET", url, body: o.body ? JSON.parse(o.body) : null });
   if (mode === "offline") return Promise.reject(new Error("offline"));
-  const lists = () => (/\/series$/.test(url) ? { series: seriesList } : { sheikhs: serverList });
+  const lists = () => (/\/series$/.test(url) ? { series: seriesList } : /\/lectures$/.test(url) ? { lectures: lectureList } : { sheikhs: serverList });
   if (mode === "403") return (o.method || "GET") === "GET" ? res(200, lists()) : res(403, { message: "Only editors and super admins can delete sheikhs." });
   if (mode === "409") return (o.method || "GET") === "GET" ? res(200, lists()) : res(409, { message: "A sheikh with this name already exists." });
   if ((o.method || "GET") === "GET") return res(200, lists());
@@ -82,9 +82,33 @@ const last = () => reqs[reqs.length - 1];
   A(`Admin.restore('${sdone[0]}')`); await tick();
   ok(last().m === "POST" && last().url === "/api/admin/series/alb-900/restore", "series restore -> POST .../restore");
 
-  // series / lectures are not synced yet: no request
-  const m0 = reqs.length; A(`Admin.patch('track', TRACKS[0].id, { title: 'x' })`); await tick();
-  ok(reqs.length === m0, "kinds not synced yet (lectures) send nothing");
+  // lectures: create / edit / schedule / trash / restore reach /api/admin/lectures
+  const tid = A("TRACKS[0].id");
+  A(`Admin.patch('track', '${tid}', { title: 'Lesson', duration: 90, featured: true, album: 'X', seriesId: 'alb-1', audioName: 'a.mp3', bookRef: { bookId: 'b' } })`); await tick();
+  ok(last().m === "PATCH" && last().url === `/api/admin/lectures/${tid}` && JSON.stringify(last().body) === JSON.stringify({ title: "Lesson", duration: 90 }), "lecture edit -> PATCH, only server-known fields");
+  const newId = A("Admin.nextId('track')");
+  ok(/^trk-[a-z0-9]{8,}$/.test(newId) && newId !== A("Admin.nextId('track')"), "server mode: new ids are unique, not counted up from what this account can see");
+  A(`Admin.create('track', { id: 'trk-new1', title: 'Fresh', artistId: '${sh0}', genre: 'Fiqh', status: 'Draft', duration: 60, art: 'data:image/svg+xml;utf8,x', plays: 5 })`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/lectures" && last().body.id === "trk-new1" && last().body.art === undefined && last().body.plays === undefined, "lecture create -> POST (no inline art, no counters)");
+  A(`Admin.setLectureMeta('trk-new1', { publishAt: '2027-01-01T09:00:00.000Z' }); Admin.setStatus('track', ['trk-new1'], 'Scheduled')`); await tick();
+  ok(last().m === "PATCH" && last().body.status === "Scheduled" && last().body.publishAt === "2027-01-01T09:00:00.000Z", "scheduling sends the publish date with the status");
+  A(`Admin.placeLecture('trk-new1', '${sid}', 2)`); await tick();
+  ok(last().m === "PUT" && last().url === `/api/admin/series/${sid}/lectures/trk-new1` && last().body.position === 2, "add / move in a series -> PUT series/<id>/lectures/<lecture> {position}");
+  A(`Admin.unplaceLecture('trk-new1', '${sid}')`); await tick();
+  ok(last().m === "DELETE" && last().url === `/api/admin/series/${sid}/lectures/trk-new1`, "remove from a series -> DELETE series/<id>/lectures/<lecture>");
+  const tdone = A("Admin.remove('track', ['trk-new1']).map((t) => t.tid)"); await tick();
+  ok(last().m === "DELETE" && last().url === "/api/admin/lectures/trk-new1", "lecture to trash -> DELETE");
+  A(`Admin.restore('${tdone[0]}')`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/lectures/trk-new1/restore", "lecture restore -> POST .../restore");
+
+  // books are not synced yet: no request
+  const m0 = reqs.length; A(`Admin.patch('book', BOOKS[0].id, { title: 'x' })`); await tick();
+  ok(reqs.length === m0, "kinds not synced yet (books) send nothing");
+
+  // a change made while the create is still on its way must not be lost with it
+  const s0 = reqs.length;
+  A(`Admin.create('track', { id: 'trk-race', title: 'Race', artistId: '${sh0}', status: 'Draft' }); Admin.setStatus('track', ['trk-race'], 'Published')`); await tick(40);
+  ok(reqs.slice(s0).map((r) => r.m).join() === "POST,PATCH" && last().body.status === "Published" && A("AdminSync.pending()") === 0, "publish pressed while the create is in flight is sent after it");
 
   // 2) offline: queued, kept, retried, merged
   mode = "offline"; const m1 = reqs.length;
@@ -129,9 +153,38 @@ const last = () => reqs[reqs.length - 1];
     { id: gone, title: "Gone", artistId: "other-sheikh", status: "Published", deleted: true }];
   A("AdminSync.pull()"); await tick(40);
   ok(A(`ALBUMS.find((x) => x.id === '${own}').title`) === "Server Title" && A(`ALBUMS.find((x) => x.id === '${own}').artist`) === "Other Sheikh", "series pull: server values win and the sheikh's name follows artistId");
-  ok(A(`ALBUMS.find((x) => x.id === '${own}').tracks.length`) === keepTracks, "series pull: the lecture list is never touched");
+  ok(A(`ALBUMS.find((x) => x.id === '${own}').tracks.length`) === keepTracks, "series pull: without trackIds the lecture list is left alone");
   ok(A("ALBUMS.find((x) => x.id === 'alb-777').title") === "Made Elsewhere" && Array.isArray(A("ALBUMS.find((x) => x.id === 'alb-777').tracks")) && A("ALBUMS.find((x) => x.id === 'alb-777').type") === "Series", "series pull: series created elsewhere appears with safe defaults");
   ok(A(`ALBUMS.find((x) => x.id === '${gone}')._del`) === true, "series pull: series deleted on the server is hidden");
+
+  // 5c) lectures + series lists from the server, and they survive to the next page
+  const store2 = signedIn();
+  b = browser({ api: "/api/admin", store: store2, fetchImpl: server });
+  const B = (e) => b.get(e), al = B("ALBUMS[0].id"), t1 = B("TRACKS[0].id"), t2 = B("TRACKS[1].id"), art = B("ARTISTS[0].id");
+  B(`Admin.patch('track', '${t1}', { title: 'stale', seriesId: 'none' }, { sync: false })`);
+  mode = "ok"; serverList = [];
+  lectureList = [{ id: t1, title: "From Server", artistId: art, genre: "Fiqh", duration: 100, description: "D", status: "Published", plays: 7, deleted: false },
+    { id: "trk-other", title: "Made Elsewhere", artistId: art, status: "Scheduled", publishAt: "2099-01-01T00:00:00Z", deleted: false },
+    { id: t2, title: "Gone", artistId: art, status: "Published", deleted: true }];
+  seriesList = [{ id: al, title: "S", artistId: art, status: "Published", deleted: false, trackIds: ["trk-other", t1] }];
+  await B("AdminSync.pull()"); await tick(40);
+  const order = () => b.get(`ALBUMS.find((x) => x.id === '${al}').tracks.map((t) => t.id).join()`);
+  ok(B(`TRACKS.find((x) => x.id === '${t1}').title`) === "From Server" && B(`TRACKS.find((x) => x.id === '${t1}').plays`) === 7, "lecture pull: server values win");
+  ok(order() === `trk-other,${t1}`, "series pull: lecture list and order come from the server");
+  b = browser({ api: "/api/admin", store: store2, fetchImpl: server });           // next page load, before any pull
+  ok(b.get(`TRACKS.find((x) => x.id === '${t1}').title`) === "From Server" && order() === `trk-other,${t1}`, "next page starts from the server's copy (lectures and series order)");
+  ok(b.get("TRACKS.find((x) => x.id === 'trk-other').title") === "Made Elsewhere" && b.get("Admin.lectureMeta('trk-other').publishAt") === "2099-01-01T00:00:00Z", "lecture made elsewhere is there for the editor, with its schedule");
+  ok(b.get(`TRACKS.find((x) => x.id === '${t2}')._del`) === true, "lecture deleted on the server stays hidden");
+
+  // 5d) a refused create takes its follow-up requests with it; an expired session keeps the change
+  mode = "offline";
+  b.get(`Admin.create('track', { id: 'trk-bad', title: 'Bad', artistId: '${art}', status: 'Draft' })`); await tick();
+  b.get(`Admin.placeLecture('trk-bad', '${al}', 0)`); await tick();
+  mode = "409"; const r0 = reqs.length; await b.get("AdminSync.flush()"); await tick(40);
+  ok(reqs.slice(r0).filter((r) => r.m !== "GET").length === 1 && b.get("AdminSync.pending()") === 0 && !b.get("TRACKS.some((x) => x.id === 'trk-bad')"), "refused lecture create: its queued series placement is dropped too");
+  const expired = browser({ api: "/api/admin", store: signedIn(), fetchImpl: () => res(401, {}) });
+  expired.get(`Admin.patch('track', TRACKS[0].id, { title: 'Keep me' })`); await tick(40);
+  ok(expired.get("AdminSync.pending()") === 1, "session expired: the change is kept for after the next sign-in");
 
   // 6) export
   mode = "ok"; let msg = await A("AdminSync.exportCatalog()").catch((e) => "ERR " + e.message);

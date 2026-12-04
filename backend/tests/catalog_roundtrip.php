@@ -27,6 +27,16 @@ check(count($o['tracks']) === 57 && !in_array($rows['tracks'][0]['id'], $ids, tr
 $inAlbums = array_merge(...array_column($o['albums'], 'trackIds'));
 check(!in_array($rows['tracks'][0]['id'], $inAlbums, true), 'left-out lectures also disappear from series');
 
+$r = $rows;
+$r['tracks'][0]['status'] = 'Scheduled'; $r['tracks'][0]['publish_at'] = '2026-12-01 00:00:00';
+$r['tracks'][1]['status'] = 'Scheduled'; $r['tracks'][1]['publish_at'] = '2099-01-01 00:00:00';
+$r['tracks'][2]['status'] = 'Scheduled'; $r['tracks'][2]['publish_at'] = null;
+$r['tracks'][3]['description'] = 'About this lecture';
+$o = CatalogCodec::toCatalog($r, 1, true, 'x', '2026-12-05 00:00:00');
+$ids = array_column($o['tracks'], 'id');
+check(in_array($rows['tracks'][0]['id'], $ids, true) && !in_array($rows['tracks'][1]['id'], $ids, true) && !in_array($rows['tracks'][2]['id'], $ids, true), 'scheduled lecture is exported only once its time has passed');
+check(($o['tracks'][array_search($rows['tracks'][3]['id'], $ids, true)]['description'] ?? '') === 'About this lecture', 'lecture description reaches the catalog');
+
 $r = $rows; $r['artists'][0]['status'] = 'Draft';   // first sheikh unpublished
 $o = CatalogCodec::toCatalog($r, 1, true, 'x');
 $gone = $rows['artists'][0]['id'];

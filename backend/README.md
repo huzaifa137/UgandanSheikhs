@@ -39,15 +39,16 @@ php artisan serve
 ```
 Open http://127.0.0.1:8000/console. `admin:ui` copies `artistcamp/` (same design as the app) into `public/ui` and connects its sign-in to this server;
 run it again whenever the UI changes in the mobile repo. Roles: `super_admin`, `editor`, `moderator`, `sheikh` (needs `--sheikh=<id>`).
-Everything old is redirected here: `/`, `/login`, `/admin`, `/admin/sheikhs` all land in the new UI. **Sheikhs are saved to MySQL** (add, edit, publish/unpublish, trash/restore) and the **Publish catalog** button on the Sheikhs page runs `catalog:export`. **Series** (details) are saved too. Lectures, books and topics are still browser-only (next slices).
+Everything old is redirected here: `/`, `/login`, `/admin`, `/admin/sheikhs` all land in the new UI. **Sheikhs are saved to MySQL** (add, edit, publish/unpublish, trash/restore) and the **Publish catalog** button on the Sheikhs page runs `catalog:export`. **Series** and **lectures** (including which series a lecture is in, and its order) are saved too; run `php artisan migrate` after pulling the lectures stage. Books and topics are still browser-only (next slices).
 After pulling this update into an existing Laravel project you can delete the dead files `app/Http/Controllers/AuthController.php`, `app/Http/Controllers/Admin/SheikhController.php` and `resources/views/admin/`, then run `php artisan route:clear` and `php artisan admin:ui`.
 
 ## Rules (do not break)
 - **Ids are text** (`ssenjala`, `alb-21`, `trk-53`, `book-1`) and are permanent: phones store likes/history by id.
 - Catalog field names only ever get **added**, never renamed (`schema` stays 1). See `PROJECT_STATUS.md` section 7.
-- Only rows with `status = Published`, not soft-deleted, and `publish_at` in the past are exported. Unpublishing a sheikh removes their series and lectures from the catalog too.
+- Only rows with `status = Published` (or `Scheduled` with `publish_at` in the past) and not soft-deleted are exported. Unpublishing a sheikh removes their series and lectures from the catalog too.
+- `php backend/tests/lecture_order.php` checks where a lecture lands in a series.
 - `php backend/tests/catalog_roundtrip.php` (no Laravel needed) proves seed → database rows → catalog gives back the same catalog. Run it after touching `CatalogCodec.php`.
 
 ## What is NOT built yet (next slices)
-Server sync for series, lectures, books and topics, uploads and Opus pipeline (Step 5), users/comments/likes, hosting + mirrors.
+Server sync for books and topics, uploads and Opus pipeline (Step 5), users/comments/likes, hosting + mirrors.
 Eloquent models are not needed for the export; add them with the admin CRUD slice.

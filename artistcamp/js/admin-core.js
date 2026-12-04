@@ -208,10 +208,13 @@
      Every Admin.patch/create/remove/restore on a synced kind is pushed to /api/admin/<kind>/<id>; the server re-checks role + scope.
      A failed push because the server is unreachable is queued (localStorage) and retried; a refused one (403/409/422) is dropped,
      the person is told why, and the list is pulled again so the screen shows what the server really has.
-     Synced kinds so far: artist (sheikhs), album (series: details only; which lectures/books are in it follow with the lectures slice). Lectures, books and topics follow.
+     Synced kinds so far: artist (sheikhs), track (lectures), album (series). Which lectures sit in a series, and their order, is sent ONE
+     lecture at a time (Admin.placeLecture / unplaceLecture), never as a whole list. Books (and book links) and topics follow.
      --------------------------------------------------------------- */
   const SYNC = {
     artist: { path: "sheikhs", pics: ["img", "cover"], fields: ["name", "bio", "city", "country", "status", "verified", "followers", "listeners", "genre", "img", "cover"] },
+    // order matters: pull() goes top to bottom, and a series' lecture list needs the lecture rows to exist first
+    track: { path: "lectures", pics: ["art"], fields: ["title", "artistId", "genre", "year", "duration", "description", "downloadable", "explicit", "art", "status"] },
     album: { path: "series", pics: ["art"], fields: ["title", "artistId", "type", "genre", "year", "art", "description", "label", "copyright", "status"] },
   };
   const QUEUE_KEY = "us_admin_pending";
@@ -222,8 +225,9 @@
     _q() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); } catch { return []; } },
     _saveQ(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch {} },
     pending() { return this._q().length; },
-    _body(kind, o) {
+    _body(kind, o, id) {
       const b = {}; SYNC[kind].fields.forEach((k) => { if (o && o[k] !== undefined) b[k] = o[k]; });
+      if (kind === "track" && b.status === "Scheduled") { const L = db().lectures[id] || {}; if (L.publishAt) b.publishAt = L.publishAt; }      // the date lives in the editor extras
       SYNC[kind].pics.forEach((k) => { if (typeof b[k] === "string" && /^data:/i.test(b[k])) delete b[k]; });     // inline photos stay on this device until uploads exist (Step 5)
       return b;
     },
@@ -232,12 +236,16 @@
     async _send(op) {
       const base = "/" + SYNC[op.kind].path;
       let method, path, body;
-      if (op.type === "create") { method = "POST"; path = base; body = { id: op.id, ...op.body }; }
+      if (op.type === "place" || op.type === "unplace") {
+        method = op.type === "place" ? "PUT" : "DELETE"; body = op.type === "place" ? { position: op.body.position } : undefined;
+        path = `/series/${encodeURIComponent(op.body.series)}/lectures/${encodeURIComponent(op.id)}`;
+      }
+      else if (op.type === "create") { method = "POST"; path = base; body = { id: op.id, ...op.body }; }
       else if (op.type === "patch") { method = "PATCH"; path = `${base}/${encodeURIComponent(op.id)}`; body = op.body; }
       else if (op.type === "remove") { method = "DELETE"; path = `${base}/${encodeURIComponent(op.id)}`; }
       else { method = "POST"; path = `${base}/${encodeURIComponent(op.id)}/restore`; }
       let r; try { r = await api(method, path, body); } catch { return "offline"; }
-      if (r.status === 401) { AdminAuth.logout("Session expired"); try { location.replace("login.html?expired=1"); } catch {} return "refused"; }
+      if (r.status === 401) { AdminAuth.logout("Session expired"); try { location.replace("login.html?expired=1"); } catch {} return "offline"; }      // kept, sent after the next sign-in
       if (r.status >= 500 || r.status === 419 || r.status === 429) return "offline";            // try again later
       if (r.ok) return "ok";
       let msg = ""; try { msg = ((await r.json()) || {}).message || ""; } catch {}
@@ -252,7 +260,9 @@
       const q = this._q();
       // a patch merges into a queued create/patch of the same row, so the server sees one tidy request
       const last = q[q.length - 1];
-      if (op.type === "patch" && last && last.kind === kind && last.id === id && (last.type === "patch" || last.type === "create")) { Object.assign(last.body, op.body); this._saveQ(q); }
+      // never merge into the request that is being sent right now: it is removed when it finishes, and the merged change would go with it
+      const sending = this._busy && q.length === 1;
+      if (op.type === "patch" && last && !sending && last.kind === kind && last.id === id && (last.type === "patch" || last.type === "create")) { Object.assign(last.body, op.body); this._saveQ(q); }
       else { q.push(op); this._saveQ(q); }
       this.flush();
     },
@@ -263,8 +273,12 @@
         for (let q = this._q(); q.length; q = this._q()) {
           const res = await this._send(q[0]);
           if (res === "offline") { this._banner(); return; }
-          const nq = this._q(); nq.shift(); this._saveQ(nq);                 // ok or refused: this op is finished
-          if (res === "refused") { refused = true; if (q[0].type === "create") this._dropLocal(q[0].kind, q[0].id); }
+          let nq = this._q(); nq.shift();                                    // ok or refused: this op is finished
+          if (res === "refused") {
+            refused = true;
+            if (q[0].type === "create") { nq = nq.filter((o) => !(o.kind === q[0].kind && o.id === q[0].id)); this._dropLocal(q[0].kind, q[0].id); }     // nothing else can apply to a row that was never made
+          }
+          this._saveQ(nq);
         }
         this._banner();
       } finally { this._busy = false; }
@@ -272,7 +286,8 @@
     },
     _dropLocal(kind, id) {
       const c = COLL()[kind], i = c.findIndex((x) => x.id === id); if (i >= 0) c.splice(i, 1);
-      const d = db(); if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== id); delete d.ent[kind][id]; save();
+      if (kind === "track") ALBUMS.forEach((a) => { a.tracks = a.tracks.filter((t) => t.id !== id); });
+      const d = db(); if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== id); delete d.ent[kind][id]; if (kind === "track") delete d.lectures[id]; save();
     },
     /* "Publish catalog": the same as `php artisan catalog:export` (super admin / editor only; the server checks) */
     async exportCatalog() {
@@ -300,6 +315,7 @@
         let r; try { r = await api("GET", "/" + SYNC[kind].path); } catch { return ok; }
         if (!r.ok) { if (r.status === 401) { AdminAuth.logout("Session expired"); try { location.replace("login.html?expired=1"); } catch {} } return ok; }
         const list = ((await r.json()) || {})[SYNC[kind].path] || [];
+        if (this.pending()) return false;          // something was edited while we were waiting: keep it, pull next time
         this._apply(kind, list); ok = true;
       }
       this.tables.forEach((t) => { try { t.refresh(); } catch {} });
@@ -313,16 +329,36 @@
         if (!row) {
           row = { id: srv.id, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", verified: false, featured: false, status: "Draft" };
           if (kind === "artist") { row.img = (typeof AVATAR === "function" ? AVATAR(srv.name || srv.id, 400) : ""); row.cover = ""; }
+          if (kind === "track") { Object.assign(row, { plays: 0, downloads: 0, likes: 0, explicit: false, downloadable: true, duration: 0, year: new Date().getFullYear(), genre: "", description: "", artist: "", album: "", art: (typeof ART === "function" ? ART(`lecture-${srv.id}`, 500, 500) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
           if (kind === "album") { Object.assign(row, { type: "Series", tracks: [], bookIds: [], artist: "", art: (typeof ART === "function" ? ART(`series-${srv.id}`, 700, 700) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
           coll.push(row);
         }
         fields.forEach((k) => { if (srv[k] === undefined || srv[k] === null) return; if (pics.includes(k) && srv[k] === "") return; row[k] = srv[k]; });
+        if (kind === "track") {
+          ["plays", "downloads", "likes"].forEach((k) => { if (typeof srv[k] === "number") row[k] = srv[k]; });
+          const sh = ARTISTS.find((a) => a.id === row.artistId); if (sh) row.artist = sh.name;
+          delete row.seriesId;                                    // the server's series lists (applied next) are the truth
+          const L = { ...(d.lectures[srv.id] || {}) }; delete L.order; delete L.status; delete L.publishAt;
+          if (srv.status === "Scheduled" && srv.publishAt) { L.status = "Scheduled"; L.publishAt = srv.publishAt; }
+          d.lectures[srv.id] = L;
+          // remember the server's copy so the next page (e.g. the lecture editor) starts from it, not from the built-in data
+          d.cache.track[srv.id] = { ...Object.fromEntries(["id", ...fields, "plays", "downloads", "likes", "artist"].filter((k) => row[k] !== undefined && !(typeof row[k] === "string" && /^data:/i.test(row[k]))).map((k) => [k, row[k]])), deleted: !!srv.deleted };
+          const ovt = d.ent.track[srv.id]; if (ovt) { delete ovt.seriesId; delete ovt.album; delete ovt.artist; }
+        }
+        if (kind === "album" && Array.isArray(srv.trackIds)) {
+          row.tracks = srv.trackIds.map((id) => TRACKS.find((t) => t.id === id)).filter(Boolean);
+          row.tracks.forEach((t) => { t.album = row.title; });
+          d.cache.members[srv.id] = srv.trackIds.slice();
+          const o = d.ent.album[srv.id]; if (o) delete o.tracks;
+        }
         if (kind === "album") { const sh = ARTISTS.find((a) => a.id === row.artistId); if (sh) row.artist = sh.name; }      // the sheikh's name is shown on every series row
         row._del = !!srv.deleted;
         const ov = d.ent[kind][srv.id]; if (ov) { fields.forEach((k) => { if (!(pics.includes(k) && typeof ov[k] === "string" && /^data:/i.test(ov[k]))) delete ov[k]; }); if (!Object.keys(ov).length) delete d.ent[kind][srv.id]; }
-        if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== srv.id);
+        // lectures keep their "made on this device" entry: the publish checklist uses it to know no audio file is attached yet
+        if (d.created[kind] && kind !== "track") d.created[kind] = d.created[kind].filter((x) => x.id !== srv.id);
         touched = true;
       });
+      if (kind === "track" && typeof _seriesOfCache !== "undefined") Object.keys(_seriesOfCache).forEach((k) => delete _seriesOfCache[k]);
       if (touched) save();
     },
   };
@@ -341,7 +377,7 @@
       if (d.created[kind] && d.created[kind].some((x) => x.id === id)) Object.assign(d.created[kind].find((x) => x.id === id), patch);
       d.ent[kind][id] = { ...(d.ent[kind][id] || {}), ...patch };
       save();
-      if (opts.sync !== false) Sync.push("patch", kind, id, Sync.synced(kind) ? Sync._body(kind, patch) : {});
+      if (opts.sync !== false) Sync.push("patch", kind, id, Sync.synced(kind) ? Sync._body(kind, patch, id) : {});
       if (opts.audit !== false) {
         const changed = Object.keys(patch).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(patch[k]));
         if (changed.length) Audit.log({ action: opts.action || "Edited", kind, id, label: rowLabel(kind, row), detail: changed.map((k) => `${k}: ${short(before[k])} → ${short(patch[k])}`).join("; ") });
@@ -408,12 +444,17 @@
     create(kind, obj) {
       const d = db(); d.created[kind].push(obj); this.collection(kind).push(obj); obj._del = false;
       Audit.log({ action: "Created", kind, id: obj.id, label: rowLabel(kind, obj) });
-      Sync.push("create", kind, obj.id, Sync.synced(kind) ? Sync._body(kind, obj) : {});
+      Sync.push("create", kind, obj.id, Sync.synced(kind) ? Sync._body(kind, obj, obj.id) : {});
       return obj;
     },
+    /* Series membership. The screen is updated by the caller; these only tell the server. position: 0 = first. */
+    placeLecture(trackId, seriesId, position) { Sync.push("place", "track", trackId, { series: seriesId, position: Math.max(0, position | 0) }); },
+    unplaceLecture(trackId, seriesId) { Sync.push("unplace", "track", trackId, { series: seriesId }); },
     nextId(kind) {
       const pre = { artist: "", album: "alb-", track: "trk-", book: "book-" }[kind] || "";
       if (kind === "artist") return null;
+      // with a server, counting up is unsafe: a sheikh account only sees its own rows, and other devices create rows too
+      if (Sync.synced(kind)) return `${pre}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const nums = this.collection(kind).map((x) => parseInt(String(x.id).replace(/\D+/g, ""), 10)).filter(Number.isFinite);
       return `${pre}${Math.max(0, ...nums) + 1}`;
     },

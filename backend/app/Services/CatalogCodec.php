@@ -6,7 +6,7 @@ namespace App\Services;
  * Pure PHP (no Laravel, no database): converts between catalog.json (schema 1) and table rows.
  *   toRows($catalog)   -> rows ready to insert (used by the seeder, also by the tests)
  *   toCatalog($rows)   -> the public catalog (used by `php artisan catalog:export`)
- * Only Published, not-deleted rows whose parents exist reach the catalog. Field names in the catalog
+ * Only Published (or Scheduled and due), not-deleted rows whose parents exist reach the catalog. Field names in the catalog
  * are the ones the app already reads (see artistcamp/js/data.js): NEVER rename, only add.
  */
 class CatalogCodec
@@ -67,7 +67,14 @@ class CatalogCodec
     {
         $now = $now ?? gmdate('Y-m-d H:i:s');
         $live = static function (array $r) use ($now): bool {
-            if (!empty($r['deleted_at']) || ($r['status'] ?? 'Published') !== 'Published') {
+            if (!empty($r['deleted_at'])) {
+                return false;
+            }
+            $status = $r['status'] ?? 'Published';
+            if ($status === 'Scheduled') {                              // goes live by itself once its time has passed
+                return !empty($r['publish_at']) && $r['publish_at'] <= $now;
+            }
+            if ($status !== 'Published') {
                 return false;
             }
             return empty($r['publish_at']) || $r['publish_at'] <= $now;

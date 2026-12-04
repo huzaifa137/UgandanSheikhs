@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ApiAuthController;
+use App\Http\Controllers\Admin\ApiLectureController;
 use App\Http\Controllers\Admin\ApiSeriesController;
 use App\Http\Controllers\Admin\ApiSheikhController;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +32,13 @@ Route::prefix('api/admin')->group(function () {
         Route::patch('series/{id}', [ApiSeriesController::class, 'update']);
         Route::delete('series/{id}', [ApiSeriesController::class, 'destroy']);
         Route::post('series/{id}/restore', [ApiSeriesController::class, 'restore']);
+        Route::put('series/{id}/lectures/{track}', [ApiLectureController::class, 'place']);
+        Route::delete('series/{id}/lectures/{track}', [ApiLectureController::class, 'unplace']);
+        Route::get('lectures', [ApiLectureController::class, 'index']);
+        Route::post('lectures', [ApiLectureController::class, 'store']);
+        Route::patch('lectures/{id}', [ApiLectureController::class, 'update']);
+        Route::delete('lectures/{id}', [ApiLectureController::class, 'destroy']);
+        Route::post('lectures/{id}/restore', [ApiLectureController::class, 'restore']);
         Route::post('export', [ApiSheikhController::class, 'export'])->middleware('throttle:6,1');
     });
 });
