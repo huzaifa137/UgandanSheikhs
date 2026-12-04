@@ -39,7 +39,7 @@ php artisan serve
 ```
 Open http://127.0.0.1:8000/console. `admin:ui` copies `artistcamp/` (same design as the app) into `public/ui` and connects its sign-in to this server;
 run it again whenever the UI changes in the mobile repo. Roles: `super_admin`, `editor`, `moderator`, `sheikh` (needs `--sheikh=<id>`).
-Everything old is redirected here: `/`, `/login`, `/admin`, `/admin/sheikhs` all land in the new UI. **Sheikhs are saved to MySQL** (add, edit, publish/unpublish, trash/restore) and the **Publish catalog** button on the Sheikhs page runs `catalog:export`. Series, lectures, books and topics are still browser-only (next slices).
+Everything old is redirected here: `/`, `/login`, `/admin`, `/admin/sheikhs` all land in the new UI. **Sheikhs are saved to MySQL** (add, edit, publish/unpublish, trash/restore) and the **Publish catalog** button on the Sheikhs page runs `catalog:export`. **Series** (details) are saved too. Lectures, books and topics are still browser-only (next slices).
 After pulling this update into an existing Laravel project you can delete the dead files `app/Http/Controllers/AuthController.php`, `app/Http/Controllers/Admin/SheikhController.php` and `resources/views/admin/`, then run `php artisan route:clear` and `php artisan admin:ui`.
 
 ## Rules (do not break)

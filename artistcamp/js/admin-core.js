@@ -208,9 +208,12 @@
      Every Admin.patch/create/remove/restore on a synced kind is pushed to /api/admin/<kind>/<id>; the server re-checks role + scope.
      A failed push because the server is unreachable is queued (localStorage) and retried; a refused one (403/409/422) is dropped,
      the person is told why, and the list is pulled again so the screen shows what the server really has.
-     Synced kinds so far: artist (sheikhs). Series, lectures, books and topics follow.
+     Synced kinds so far: artist (sheikhs), album (series: details only; which lectures/books are in it follow with the lectures slice). Lectures, books and topics follow.
      --------------------------------------------------------------- */
-  const SYNC = { artist: { path: "sheikhs", fields: ["name", "bio", "city", "country", "status", "verified", "followers", "listeners", "genre", "img", "cover"] } };
+  const SYNC = {
+    artist: { path: "sheikhs", pics: ["img", "cover"], fields: ["name", "bio", "city", "country", "status", "verified", "followers", "listeners", "genre", "img", "cover"] },
+    album: { path: "series", pics: ["art"], fields: ["title", "artistId", "type", "genre", "year", "art", "description", "label", "copyright", "status"] },
+  };
   const QUEUE_KEY = "us_admin_pending";
   const Sync = {
     on: !!API, tables: [],
@@ -221,7 +224,7 @@
     pending() { return this._q().length; },
     _body(kind, o) {
       const b = {}; SYNC[kind].fields.forEach((k) => { if (o && o[k] !== undefined) b[k] = o[k]; });
-      ["img", "cover"].forEach((k) => { if (typeof b[k] === "string" && /^data:/i.test(b[k])) delete b[k]; });     // inline photos stay on this device until uploads exist (Step 5)
+      SYNC[kind].pics.forEach((k) => { if (typeof b[k] === "string" && /^data:/i.test(b[k])) delete b[k]; });     // inline photos stay on this device until uploads exist (Step 5)
       return b;
     },
     _say(msg, tone) { try { if (typeof toast === "function") toast(msg, tone || "warning"); } catch {} },
@@ -304,17 +307,19 @@
       return ok;
     },
     _apply(kind, list) {
-      const coll = COLL()[kind], d = db(), fields = SYNC[kind].fields; let touched = false;
+      const coll = COLL()[kind], d = db(), fields = SYNC[kind].fields, pics = SYNC[kind].pics; let touched = false;
       list.forEach((srv) => {
         let row = coll.find((x) => x.id === srv.id);
         if (!row) {
           row = { id: srv.id, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", verified: false, featured: false, status: "Draft" };
           if (kind === "artist") { row.img = (typeof AVATAR === "function" ? AVATAR(srv.name || srv.id, 400) : ""); row.cover = ""; }
+          if (kind === "album") { Object.assign(row, { type: "Series", tracks: [], bookIds: [], artist: "", art: (typeof ART === "function" ? ART(`series-${srv.id}`, 700, 700) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
           coll.push(row);
         }
-        fields.forEach((k) => { if (srv[k] === undefined || srv[k] === null) return; if ((k === "img" || k === "cover") && srv[k] === "") return; row[k] = srv[k]; });
+        fields.forEach((k) => { if (srv[k] === undefined || srv[k] === null) return; if (pics.includes(k) && srv[k] === "") return; row[k] = srv[k]; });
+        if (kind === "album") { const sh = ARTISTS.find((a) => a.id === row.artistId); if (sh) row.artist = sh.name; }      // the sheikh's name is shown on every series row
         row._del = !!srv.deleted;
-        const ov = d.ent[kind][srv.id]; if (ov) { fields.forEach((k) => { if (!((k === "img" || k === "cover") && typeof ov[k] === "string" && /^data:/i.test(ov[k]))) delete ov[k]; }); if (!Object.keys(ov).length) delete d.ent[kind][srv.id]; }
+        const ov = d.ent[kind][srv.id]; if (ov) { fields.forEach((k) => { if (!(pics.includes(k) && typeof ov[k] === "string" && /^data:/i.test(ov[k]))) delete ov[k]; }); if (!Object.keys(ov).length) delete d.ent[kind][srv.id]; }
         if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== srv.id);
         touched = true;
       });

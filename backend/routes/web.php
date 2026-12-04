@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ApiAuthController;
+use App\Http\Controllers\Admin\ApiSeriesController;
 use App\Http\Controllers\Admin\ApiSheikhController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,11 @@ Route::prefix('api/admin')->group(function () {
         Route::patch('sheikhs/{id}', [ApiSheikhController::class, 'update']);
         Route::delete('sheikhs/{id}', [ApiSheikhController::class, 'destroy']);
         Route::post('sheikhs/{id}/restore', [ApiSheikhController::class, 'restore']);
+        Route::get('series', [ApiSeriesController::class, 'index']);
+        Route::post('series', [ApiSeriesController::class, 'store']);
+        Route::patch('series/{id}', [ApiSeriesController::class, 'update']);
+        Route::delete('series/{id}', [ApiSeriesController::class, 'destroy']);
+        Route::post('series/{id}/restore', [ApiSeriesController::class, 'restore']);
         Route::post('export', [ApiSheikhController::class, 'export'])->middleware('throttle:6,1');
     });
 });

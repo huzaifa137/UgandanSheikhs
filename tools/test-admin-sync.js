@@ -27,13 +27,14 @@ function browser({ api, fetchImpl, store = {} }) {
 const res = (status, body) => Promise.resolve({ status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) });
 const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "super_admin", status: "Active", sheikhId: null };
 const signedIn = () => ({ us_admin_server_user: JSON.stringify(user), us_admin_session: JSON.stringify({ staffId: "usr-1", at: Date.now(), last: Date.now() }) });
-const reqs = []; let mode = "ok", serverList = [];
+const reqs = []; let mode = "ok", serverList = [], seriesList = [];
 const server = (url, o) => {
   reqs.push({ m: o.method || "GET", url, body: o.body ? JSON.parse(o.body) : null });
   if (mode === "offline") return Promise.reject(new Error("offline"));
-  if (mode === "403") return (o.method || "GET") === "GET" ? res(200, { sheikhs: serverList }) : res(403, { message: "Only editors and super admins can delete sheikhs." });
-  if (mode === "409") return (o.method || "GET") === "GET" ? res(200, { sheikhs: serverList }) : res(409, { message: "A sheikh with this name already exists." });
-  if ((o.method || "GET") === "GET") return res(200, { sheikhs: serverList });
+  const lists = () => (/\/series$/.test(url) ? { series: seriesList } : { sheikhs: serverList });
+  if (mode === "403") return (o.method || "GET") === "GET" ? res(200, lists()) : res(403, { message: "Only editors and super admins can delete sheikhs." });
+  if (mode === "409") return (o.method || "GET") === "GET" ? res(200, lists()) : res(409, { message: "A sheikh with this name already exists." });
+  if ((o.method || "GET") === "GET") return res(200, lists());
   return res(200, {});
 };
 const last = () => reqs[reqs.length - 1];
@@ -68,6 +69,18 @@ const last = () => reqs[reqs.length - 1];
   ok(last().m === "DELETE" && last().url === "/api/admin/sheikhs/new-sheikh", "move to trash -> DELETE");
   A(`Admin.restore('${done[0]}')`); await tick();
   ok(last().m === "POST" && last().url === "/api/admin/sheikhs/new-sheikh/restore", "restore from trash -> POST .../restore");
+
+  // series: create / edit / trash / restore reach /api/admin/series
+  const sid = A("ALBUMS[0].id"), sh0 = A("ARTISTS[0].id");
+  A(`Admin.patch('album', '${sid}', { title: 'New Title', year: 2020, featured: true, artist: 'X', tracks: ['trk-1'], bookIds: ['book-1'], art: 'data:image/png;base64,AA' })`); await tick();
+  ok(last().m === "PATCH" && last().url === `/api/admin/series/${sid}`, "series edit -> PATCH /api/admin/series/<id>");
+  ok(JSON.stringify(last().body) === JSON.stringify({ title: "New Title", year: 2020 }), "series: only server-known fields are sent (no featured, lecture list, books or inline artwork)");
+  A(`Admin.create('album', { id: 'alb-900', title: 'Fresh Series', artistId: '${sh0}', artist: 'N', type: 'Short Series', genre: 'Fiqh', year: 2026, art: 'data:image/svg+xml;utf8,x', tracks: [], description: 'D', label: 'Ugandan Sheikhs', copyright: 'c', status: 'Draft', featured: false, bookIds: [] })`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/series" && last().body.id === "alb-900" && last().body.artistId === sh0 && last().body.art === undefined && last().body.tracks === undefined, "series create -> POST with permanent id and sheikh id");
+  const sdone = A("Admin.remove('album', ['alb-900']).map((t) => t.tid)"); await tick();
+  ok(last().m === "DELETE" && last().url === "/api/admin/series/alb-900", "series to trash -> DELETE");
+  A(`Admin.restore('${sdone[0]}')`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/series/alb-900/restore", "series restore -> POST .../restore");
 
   // series / lectures are not synced yet: no request
   const m0 = reqs.length; A(`Admin.patch('track', TRACKS[0].id, { title: 'x' })`); await tick();
@@ -107,6 +120,18 @@ const last = () => reqs[reqs.length - 1];
   ok(A(`ARTISTS.find((x) => x.id === ARTISTS[1].id)._del`) === true && A("Admin.visible('artist').every((x) => x.name !== 'Gone')"), "pull: sheikh deleted on the server is hidden");
   ok(!(JSON.parse(b.store["us_admin_db"]).ent.artist[id] || {}).name, "pull: stale local overlay of a synced field is cleared");
   ok(A(`ARTISTS.find((x) => x.id === '${id}').featured`) === true, "pull: browser-only fields (featured) are kept");
+
+  // 5b) series pull: server rows win, new ones appear with the sheikh's name, lecture list + featured stay local, deleted hidden
+  const own = A("ALBUMS[1].id"), gone = A("ALBUMS[2].id"), keepTracks = A("ALBUMS[1].tracks.length");
+  A("ARTISTS.find((x) => x.id === 'other-sheikh') || 1");
+  seriesList = [{ id: own, title: "Server Title", artistId: "other-sheikh", type: "Compilation", genre: "Fiqh", year: 2019, status: "Draft", deleted: false },
+    { id: "alb-777", title: "Made Elsewhere", artistId: "other-sheikh", status: "Published", deleted: false },
+    { id: gone, title: "Gone", artistId: "other-sheikh", status: "Published", deleted: true }];
+  A("AdminSync.pull()"); await tick(40);
+  ok(A(`ALBUMS.find((x) => x.id === '${own}').title`) === "Server Title" && A(`ALBUMS.find((x) => x.id === '${own}').artist`) === "Other Sheikh", "series pull: server values win and the sheikh's name follows artistId");
+  ok(A(`ALBUMS.find((x) => x.id === '${own}').tracks.length`) === keepTracks, "series pull: the lecture list is never touched");
+  ok(A("ALBUMS.find((x) => x.id === 'alb-777').title") === "Made Elsewhere" && Array.isArray(A("ALBUMS.find((x) => x.id === 'alb-777').tracks")) && A("ALBUMS.find((x) => x.id === 'alb-777').type") === "Series", "series pull: series created elsewhere appears with safe defaults");
+  ok(A(`ALBUMS.find((x) => x.id === '${gone}')._del`) === true, "series pull: series deleted on the server is hidden");
 
   // 6) export
   mode = "ok"; let msg = await A("AdminSync.exportCatalog()").catch((e) => "ERR " + e.message);
