@@ -27,9 +27,10 @@ const res = (status, body) => Promise.resolve({ status, ok: status >= 200 && sta
 const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "super_admin", status: "Active", sheikhId: null };
 
 (async () => {
-  // 1) prototype mode: demo accounts, no network
+  // 1) no server: there are no demo accounts any more (Step 4c-3c)
   let b = browser({ api: null, fetchImpl: () => { throw new Error("no network expected"); } });
-  ok(b.get("AdminAuth.staff().length") === 5 && b.get("AdminAuth.login('stf-1')") === true && b.get("AdminAuth.me().role") === "super_admin", "no server: demo staff + demo sign-in still work");
+  ok(b.get("AdminAuth.staff().length") === 0 && b.get("AdminAuth.login('stf-1')") === false && b.get("AdminAuth.me()") === null, "no server: no demo staff, the old demo id cannot sign in, nobody is signed in");
+  ok(b.get("AdminAuth.canPage('dashboard')") === false && b.get("AdminAuth.can('content.edit')") === false, "no server: a missing session gets no page and no permission");
   let threw = false; try { await b.get("AdminAuth.serverLogin('a@b.c','x')"); } catch (e) { threw = true; }
   ok(threw, "no server: serverLogin refuses");
 
@@ -51,6 +52,20 @@ const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "supe
   b = browser({ api: "/api/admin", fetchImpl: (url, o) => (o.method === "POST" ? res(429, {}) : res(401, {})) });
   msg = ""; try { await b.get("AdminAuth.serverLogin('h@example.com','x')"); } catch (e) { msg = e.message; }
   ok(/Too many attempts/.test(msg), "rate limit: friendly message");
+
+  // 2b) old prototype data in this browser is dropped at sign-in
+  b = browser({ api: "/api/admin", store: { us_admin_db: JSON.stringify({ v: 2, staff: [{ id: "stf-1" }], settings: { security: { timeoutMin: 5 } }, audit: [] }) }, fetchImpl: (url, o) => res(200, user) });
+  await b.get("AdminAuth.serverLogin('h@example.com','right-password')");
+  const kept = JSON.parse(b.store.us_admin_db || "{}");
+  ok(!("staff" in kept) && (!kept.settings || !Object.keys(kept.settings).length), "sign-in removes the old demo staff and settings stored in this browser");
+
+  // 2c) the demo pieces really are gone from the pages
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  ok(!/Preview as another role|data-admin-switch/.test(read("artistcamp/js/shell.js")), "no 'preview as another role' menu");
+  ok(!/id="roles"|role-card|Pick a demo account/.test(read("artistcamp/admin/login.html")), "login page has no demo account list");
+  ok(!/seedStaff|stf-1/.test(read("artistcamp/js/admin-core.js")), "admin-core.js has no demo staff");
+  ok(!/d-reset|d-export|Reset the admin to the demo data/.test(read("artistcamp/admin/settings.html")), "settings page has no browser backup/reset of demo data");
+  ok(/rm -rf artistcamp\/admin artistcamp\/js\/admin-core\.js/.test(read(".github/workflows/android.yml")), "CI removes the admin console before building the APK");
 
   // 3) logout and expired server session
   b = browser({ api: "/api/admin", fetchImpl: (url, o) => (o.method === "POST" && url.endsWith("/login") ? res(200, user) : res(200, user)) });

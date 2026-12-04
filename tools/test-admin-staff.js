@@ -45,7 +45,7 @@ const last = () => reqs[reqs.length - 1];
 
 (async () => {
   let b = browser({ api: null, fetchImpl: () => { throw new Error("no network expected"); } });
-  ok(b.get("AdminAuth.staff().length") === 5 && b.get("StaffApi.list") === null, "no server: the demo staff list is used and nothing is requested");
+  ok(b.get("AdminAuth.staff().length") === 0 && b.get("StaffApi.list") === null && b.calls.length === 0, "no server: no demo staff list and nothing is requested");
 
   b = browser({ api: "/api/admin", store: signedIn(), fetchImpl: server });
   const A = (e) => b.get(e);

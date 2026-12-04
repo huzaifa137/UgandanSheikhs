@@ -50,7 +50,6 @@ const settle = async (b) => { for (let i = 0; i < 30; i++) { await tick(); if (!
   // ---- no server: everything stays in the browser
   reqs = []; mode = "ok";
   let b = browser({ api: null, fetchImpl: () => { throw new Error("no network expected"); } });
-  b.get("AdminAuth.login('stf-1')");
   b.get("Audit.log({ action: 'Created', kind: 'artist', id: 'a1', label: 'Test' })");
   ok(b.get("Audit.list().length") >= 1 && b.calls.length === 0, "no server: Audit.log stays local, nothing is requested");
   ok((await b.get("AdminSettings.save('security', { timeoutMin: 50 })")) === true && b.get("AdminSettings.get().security.timeoutMin") === 50 && b.calls.length === 0, "no server: settings save locally and say true, nothing requested");
@@ -102,7 +101,7 @@ const settle = async (b) => { for (let i = 0; i < 30; i++) { await tick(); if (!
 
   // ---- server mode: settings
   mode = "ok"; reqs = [];
-  b = browser({ api: "/api/admin", store: signedIn({ us_admin: JSON.stringify({ settings: { security: { timeoutMin: 5 } } }) }), fetchImpl: server });
+  b = browser({ api: "/api/admin", store: signedIn({ us_admin_db: JSON.stringify({ v: 2, settings: { security: { timeoutMin: 5 } } }) }), fetchImpl: server });
   ok(b.get("AdminSettings.get().security.timeoutMin") === 30, "before the server answers: defaults, never this browser's old values");
   ok((await b.get("AdminSettings.load()")) === true && reqs[0].m === "GET" && reqs[0].url === "/api/admin/settings", "load -> GET /api/admin/settings");
   ok(b.get("AdminSettings.get().security.timeoutMin") === 99 && b.get("AdminSettings.get().security.trashDays") === 7 && b.get("AdminSettings.get().uploads.requireReview") === false && b.get("AdminSettings.get().branding.siteName") === "Ugandan Sheikhs", "get() = the server's values over the defaults");
@@ -113,7 +112,7 @@ const settle = async (b) => { for (let i = 0; i < 30; i++) { await tick(); if (!
   reqs = []; let saved = await b.get("AdminSettings.save('security', { timeoutMin: 60, minPassword: 14 })");
   ok(saved === true && reqs[0].m === "PUT" && reqs[0].url === "/api/admin/settings/security" && reqs[0].body.minPassword === 14, "save -> PUT /api/admin/settings/security");
   ok(b.get("AdminSettings.get().security.timeoutMin") === 60 && b.get("AdminSettings.get().uploads.maxAudioMB") === 300, "after save: new value shown, other sections untouched");
-  ok(!JSON.stringify(b.store).includes('"timeoutMin":5,') , "this browser's old demo settings are not used");
+  ok(b.get("AdminSettings.get().security.timeoutMin") === 60 && JSON.parse(b.store.us_admin_db).settings.security.timeoutMin === 5, "this browser's old demo settings (timeout 5) are still stored but never used");
 
   mode = "403"; saved = await b.get("AdminSettings.save('security', { timeoutMin: 1 })");
   ok(saved === false && b.get("AdminSettings.get().security.timeoutMin") === 60, "refused (403): false, and the screen's value is not changed");
@@ -126,7 +125,7 @@ const settle = async (b) => { for (let i = 0; i < 30; i++) { await tick(); if (!
 
   mode = "ok"; reqs = []; b = browser({ api: "/api/admin", store: signedIn(), fetchImpl: server });
   b.get("AdminSettings.set('moderation', { autoHideAfter: 3 })"); await settle(b);
-  ok(reqs.some((r) => r.m === "PUT" && r.url === "/api/admin/settings/moderation") && !(JSON.parse(b.store.us_admin || "{}").settings), "AdminSettings.set (used by the Moderation page) also goes to the server, not to the browser copy");
+  ok(reqs.some((r) => r.m === "PUT" && r.url === "/api/admin/settings/moderation") && !(JSON.parse(b.store.us_admin_db || "{}").settings), "AdminSettings.set (used by the Moderation page) also goes to the server, not to the browser copy");
 
   // ---- sign-out sends the person's audit entries BEFORE ending the session
   reqs = []; b = browser({ api: "/api/admin", store: signedIn(), fetchImpl: server });

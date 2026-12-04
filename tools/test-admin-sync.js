@@ -41,9 +41,9 @@ const server = (url, o) => {
 const last = () => reqs[reqs.length - 1];
 
 (async () => {
-  // 0) prototype mode (no server): nothing is ever sent
+  // 0) no server: nothing is ever sent (and nobody can sign in)
   let b = browser({ api: null, fetchImpl: () => { throw new Error("no network expected"); } });
-  b.get("AdminAuth.login('stf-1')");
+  ok(b.get("AdminAuth.login('stf-1')") === false, "no server: the old demo sign-in is gone");
   const id0 = b.get("ARTISTS[0].id");
   b.get(`Admin.patch('artist', '${id0}', { name: 'Edited locally' })`);
   ok(b.calls.length === 0 && b.get("AdminSync.pending()") === 0, "no server: edits stay in the browser, nothing sent or queued");

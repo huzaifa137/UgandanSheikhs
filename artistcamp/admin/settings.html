@@ -54,7 +54,6 @@
             <a data-target="email">Email templates</a>
             <a data-target="maintenance">Maintenance mode</a>
             <a data-target="security">Security &amp; trash</a>
-            <a data-target="data">Backup &amp; reset</a>
           </nav>
           <div>
             <section class="settings-section active" data-section="branding">
@@ -134,13 +133,6 @@
               <div class="setting-row"><div><div class="label">Minimum password length</div><div class="desc">For staff accounts.</div></div><input class="input" type="number" id="s-pass" min="8" max="64" style="width:100px;" aria-label="Minimum password length" /></div>
               <div class="save-bar"><button class="btn btn-primary" id="s-save">Save security settings</button></div>
             </section>
-
-            <section class="settings-section" data-section="data">
-              <h2>Backup &amp; reset</h2><p class="desc">The prototype keeps admin changes in this browser. Download a copy, restore one, or start again.</p>
-              <div class="a-card"><h3>Download a backup</h3><p class="desc">Everything the admin changed: edits, new items, drafts, settings, staff, audit log and moderation records. Uploaded PDFs are not included.</p><button class="btn btn-secondary" id="d-export">Download backup (.json)</button></div>
-              <div class="a-card"><h3>Restore a backup</h3><p class="desc">Replaces the current admin data with the file's contents.</p><label class="btn btn-secondary" style="cursor:pointer;">Choose backup file<input type="file" id="d-import" accept="application/json,.json" hidden /></label></div>
-              <div class="a-card"><h3 style="color:var(--error);">Reset the admin to the demo data</h3><p class="desc">Removes every admin change, including new lectures and books, settings and the audit log. Staff accounts return to the five demo accounts.</p><button class="btn btn-danger" id="d-reset">Reset admin data</button></div>
-            </section>
           </div>
         </div>
 
@@ -167,13 +159,9 @@
     document.querySelectorAll(".switch[role=switch]").forEach((b) => { if (b.id !== "theme-system-switch") b.addEventListener("click", () => sw(b.id, !swOn(b.id))); });
     const log = (label, detail) => Audit.log({ action: "Changed settings", kind: "settings", label, detail: detail || "" });
 
-    /* ---- server mode: settings live in MySQL; the browser backup/reset of demo data does not apply ---- */
-    const SERVER = AdminSync.on;
-    if (SERVER) {
-      const nv = document.querySelector('#settings-nav a[data-target="data"]'); if (nv) nv.style.display = "none";
-      setTimeout(() => { try { sessionStorage.removeItem("us_settings_rl"); } catch {} }, 4000);
-      document.addEventListener("us-admin-settings", () => { try { if (sessionStorage.getItem("us_settings_rl")) return; sessionStorage.setItem("us_settings_rl", "1"); } catch {} location.reload(); });     // the server's values arrived after this page painted
-    }
+    /* settings live in MySQL: the server's values can arrive after this page painted, so repaint once */
+    setTimeout(() => { try { sessionStorage.removeItem("us_settings_rl"); } catch {} }, 4000);
+    document.addEventListener("us-admin-settings", () => { try { if (sessionStorage.getItem("us_settings_rl")) return; sessionStorage.setItem("us_settings_rl", "1"); } catch {} location.reload(); });
 
     /* ---- navigation ---- */
     function show(name) {
@@ -182,7 +170,7 @@
       if (history.replaceState) history.replaceState(null, "", `#${name}`);
     }
     document.querySelectorAll("#settings-nav a").forEach((l) => l.addEventListener("click", () => show(l.dataset.target)));
-    if (location.hash && !(SERVER && location.hash === "#data") && document.querySelector(`.settings-section[data-section="${location.hash.slice(1)}"]`)) show(location.hash.slice(1));
+    if (location.hash && document.querySelector(`.settings-section[data-section="${location.hash.slice(1)}"]`)) show(location.hash.slice(1));
 
     /* ---- branding ---- */
     let logo = S().branding.logo;
@@ -247,17 +235,6 @@
     /* ---- security ---- */
     function paintSec() { const s = S().security; $("s-timeout").value = String(s.timeoutMin); $("s-trash").value = String(s.trashDays); sw("s-confirm", s.confirmDestructive); $("s-pass").value = s.minPassword; }
     $("s-save").addEventListener("click", async () => { const p = Number($("s-pass").value); if (!(p >= 8 && p <= 64)) return toast("Password length must be 8 to 64", "warning"); if (!(await AdminSettings.save("security", { timeoutMin: Number($("s-timeout").value), trashDays: Number($("s-trash").value), confirmDestructive: swOn("s-confirm"), minPassword: p }))) return; log("Security", `timeout ${$("s-timeout").value} min, trash ${$("s-trash").value} days`); toast("Security settings saved", "success"); });
-
-    /* ---- backup & reset ---- */
-    $("d-export").addEventListener("click", () => { const o = AdminDB.get(); adminDownload(`ugandan-sheikhs-admin-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ admin: o, books: BookAdminStore.get() }, null, 2), "application/json"); Audit.log({ action: "Exported", kind: "export", label: "Admin backup" }); toast("Backup downloaded", "success"); });
-    $("d-import").addEventListener("change", async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      try { const j = JSON.parse(await f.text()); if (!j.admin || typeof j.admin !== "object") throw new Error("not a backup");
-        if (!(await Confirm.ask({ title: "Restore this backup?", body: "This replaces everything the admin has changed so far.", confirmText: "Restore", tone: "danger" }))) return;
-        AdminDB._o = { ...AdminDB.get(), ...j.admin }; AdminDB.save(); if (j.books) { BookAdminStore._o = j.books; BookAdminStore.save(); } Audit.log({ action: "Restored a backup", kind: "export", label: f.name }); toast("Backup restored. Reloading…", "success"); setTimeout(() => location.reload(), 700);
-      } catch { toast("That file isn't a valid backup", "warning"); } e.target.value = "";
-    });
-    $("d-reset").addEventListener("click", async () => { if (await Confirm.ask({ title: "Reset all admin data?", body: "Edits, new lectures and books, settings, staff and the audit log are removed. You stay signed in as a super admin.", confirmText: "Reset everything", tone: "danger", typeText: "RESET" })) { AdminDB.reset(); BookAdminStore.reset(); try { localStorage.setItem("us_admin_session", JSON.stringify({ staffId: "stf-1", at: Date.now(), last: Date.now() })); } catch {} toast("Reset. Reloading…", "warning"); setTimeout(() => location.reload(), 700); } });
 
     paintBranding(); paintUploads(); paintAudio(); paintMail(); paintMaint(); paintSec();
 

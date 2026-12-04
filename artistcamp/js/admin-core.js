@@ -55,16 +55,9 @@
     roles: ["super_admin"], audit: ["super_admin"], trash: ["super_admin", "editor"], settings: ["super_admin"],
   };
   const SESSION_KEY = "us_admin_session";
-  const seedStaff = () => [
-    { id: "stf-1", name: "Amina Nakato", email: "amina@ugandansheikhs.dev", role: "super_admin", status: "Active", created: "2026-01-12T08:00:00Z" },
-    { id: "stf-2", name: "Yusuf Kato", email: "yusuf@ugandansheikhs.dev", role: "editor", status: "Active", created: "2026-02-03T08:00:00Z" },
-    { id: "stf-3", name: "Mariam Nabirye", email: "mariam@ugandansheikhs.dev", role: "moderator", status: "Active", created: "2026-03-18T08:00:00Z" },
-    { id: "stf-4", name: (ARTISTS[0] || {}).name || "Sheikh", email: "hamza@ugandansheikhs.dev", role: "sheikh", sheikhId: (ARTISTS[0] || {}).id, status: "Active", created: "2026-04-02T08:00:00Z" },
-    { id: "stf-5", name: (ARTISTS[5] || ARTISTS[0] || {}).name || "Sheikh", email: "swiddiq@ugandansheikhs.dev", role: "sheikh", sheikhId: (ARTISTS[5] || ARTISTS[0] || {}).id, status: "Active", created: "2026-04-09T08:00:00Z" },
-  ];
   /* Server mode: when this admin is served by the Laravel project, `php artisan admin:ui` puts
      `window.US_ADMIN_API = "/api/admin"` in front of this file. Then sign-in is REAL (server session) and the
-     account comes from the server. Without it (static hosting / prototype) the demo accounts above are used. */
+     account comes from the server. Without it nobody can sign in: there are no demo accounts any more (Step 4c-3c). */
   const API = typeof window !== "undefined" && window.US_ADMIN_API ? String(window.US_ADMIN_API).replace(/\/$/, "") : null;
   const SERVER_USER_KEY = "us_admin_server_user";
   const readServerUser = () => { try { return JSON.parse(localStorage.getItem(SERVER_USER_KEY) || "null"); } catch { return null; } };
@@ -132,7 +125,7 @@
   };
   function staffList() {
     if (API) { if (StaffApi.list) return StaffApi.list; const u = readServerUser(); return u ? [u] : []; }
-    const d = db(); if (!d.staff) { d.staff = seedStaff(); save(); } return d.staff;
+    return [];      // no server = no accounts (the demo accounts were removed in Step 4c-3c)
   }
   function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
   function writeSession(s) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch {} }
@@ -162,6 +155,7 @@
       if (!r.ok) throw new Error(`Sign-in failed (${r.status}).`);
       const u = await r.json();
       try { localStorage.setItem(SERVER_USER_KEY, JSON.stringify(u)); } catch {}
+      { const d = db(); if (d.staff || d.settings) { delete d.staff; delete d.settings; save(); } }      // old prototype accounts/settings from this browser: unused now
       if (!this.login(u.id)) throw new Error("That account is disabled.");
       return u;
     },

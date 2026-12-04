@@ -33,6 +33,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Keep the admin console out of the app
+        run: |
+          # The admin is a publishing tool served by Laravel; it must never ship inside the APK.
+          rm -rf artistcamp/admin artistcamp/js/admin-core.js
+          # Fail the build if any page that stays in the app still loads the admin code.
+          if grep -rIlE "(src|href)=\"[^\"]*(admin-core\.js|admin/)" artistcamp --include=*.html; then echo "An app page still points at the admin console"; exit 1; fi
+
       - name: Copy web files into the Android project
         run: npx cap sync android
 

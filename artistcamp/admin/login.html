@@ -29,10 +29,6 @@
         <div class="field"><label for="pw">Password</label><input class="input" id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required /><span class="field-hint field-err" id="e-pw"></span></div>
         <button class="btn btn-primary" type="submit" style="width:100%;">Sign in to dashboard</button>
       </form>
-      <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border-subtle);">
-        <div class="small muted" style="margin-bottom:10px;"><strong>Prototype:</strong> there is no password check. Pick a demo account to see that role's admin.</div>
-        <div class="role-cards" id="roles"></div>
-      </div>
     </div>
   </div>
   <script src="../js/catalog.bundle.js"></script>
@@ -53,24 +49,20 @@
       toast(`Signed in as ${m.name}`, "success");
       setTimeout(() => { location.href = AdminAuth.canPage(page) ? next : "dashboard.html"; }, 450);
     }
-    function go(id) {
-      if (!AdminAuth.login(id)) return toast("That account is disabled", "warning");
-      done();
+    /* Real sign-in only: this page works when it is served by Laravel (admin:ui). There are no demo accounts. */
+    const SERVER = !!window.US_ADMIN_API;
+    if (!SERVER) {
+      $("expired").hidden = false; $("expired").innerHTML = ICONS.lock + "<div>The admin console only works when it is opened from the Ugandan Sheikhs server. Ask the site owner for the admin address.</div>";
+      document.querySelectorAll("#login-form input, #login-form button").forEach((x) => { x.disabled = true; });
     }
-    /* served by Laravel (admin:ui): real sign-in, no demo accounts */
-    if (window.US_ADMIN_API) $("roles").parentElement.hidden = true;
     $("login-form").addEventListener("submit", (e) => {
       e.preventDefault(); $("e-email").textContent = $("e-pw").textContent = "";
       const email = $("email").value.trim().toLowerCase(), pw = $("pw").value;
       if (!/^\S+@\S+\.\S+$/.test(email)) return ($("e-email").textContent = "Enter your email address.");
       if (!pw) return ($("e-pw").textContent = "Enter your password.");
-      if (window.US_ADMIN_API) { AdminAuth.serverLogin(email, pw).then(done).catch((err) => { $("e-pw").textContent = err.message; }); return; }
-      const m = AdminAuth.staff().find((s) => s.email.toLowerCase() === email);
-      if (!m) return ($("e-email").textContent = "No staff account uses that email.");
-      go(m.id);
+      if (!SERVER) return;
+      AdminAuth.serverLogin(email, pw).then(done).catch((err) => { $("e-pw").textContent = err.message; });
     });
-    $("roles").innerHTML = AdminAuth.staff().filter((s) => s.status === "Active").map((s) => `<button type="button" class="role-card" data-id="${s.id}"><img class="avatar-sm" src="${AVATAR(s.name, 80)}" alt="" /><span><b>${escapeHTML(s.name)}</b><span>${escapeHTML(ROLES[s.role].label)} · ${escapeHTML(ROLES[s.role].desc)}</span></span></button>`).join("");
-    $("roles").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) go(b.dataset.id); });
   </script>
 </body>
 </html>

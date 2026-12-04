@@ -335,7 +335,7 @@ function adminQueues() {
   return { moderation, comments: moderation, reports: moderation, draftBooks, unmappedBooks, orphanLectures, emptySeries, suspended, trash, draftLectures };
 }
 
-/* the signed-in staff member (falls back to the demo profile if admin-core.js isn't loaded) */
+/* the signed-in staff member */
 function adminMe() {
   const m = window.AdminAuth && AdminAuth.me();
   if (!m) return { name: CURRENT_USER.name, avatar: CURRENT_USER.avatar, roleLabel: "Admin", role: "super_admin" };
@@ -399,7 +399,6 @@ function renderAdminTopbar(title) {
     can("artists") && me.role !== "sheikh" ? `<a class="menu-item" href="artists.html#add">${ICONS.users}Add sheikh</a>` : "",
     can("featured") ? `<div class="menu-divider"></div><a class="menu-item" href="featured.html">${ICONS.star}Feature something</a>` : "",
   ].join("");
-  const staff = window.AdminAuth ? AdminAuth.staff().filter((x) => x.status === "Active") : [];
   el.innerHTML = `
     <button class="icon-btn admin-menu-btn" data-admin-menu aria-label="Open menu">${ICONS.menu}</button>
     <div class="admin-crumbs"><a href="dashboard.html">Admin</a><span>/</span><h1>${title}</h1></div>
@@ -445,7 +444,6 @@ function renderAdminTopbar(title) {
           <div class="nav-group-label" style="padding:6px 10px;">${escapeHTML(me.name)} <span class="role-pill" style="margin-left:6px;">${escapeHTML(me.roleLabel)}</span></div>
           ${can("settings") ? `<a class="menu-item" href="settings.html">${ICONS.settings}Settings</a>` : ""}
           <a class="menu-item" href="../index.html" target="_blank" rel="noopener">${ICONS.eye}View listener site</a>
-          ${staff.length > 1 ? `<div class="menu-divider"></div><div class="nav-group-label" style="padding:6px 10px;">Preview as another role (demo)</div>${staff.map((m) => `<button type="button" class="menu-item menu-role ${m.id === me.id ? "current" : ""}" data-admin-switch="${m.id}"><span class="truncate">${escapeHTML(m.name)}</span><span style="font-size:11px;opacity:.7;">${escapeHTML(AdminAuth.ROLES[m.role].label)}</span></button>`).join("")}` : ""}
           <div class="menu-divider"></div>
           <a class="menu-item danger" href="login.html" data-admin-logout>${ICONS.logout}Sign out</a>
         </div>
@@ -489,12 +487,10 @@ function initAdminPage(active, title) {
   }
 }
 
-/* ---- Sign out / preview as another role ---- */
+/* ---- Sign out ---- */
 document.addEventListener("click", (e) => {
   const out = e.target.closest("[data-admin-logout]");
   if (out) { e.preventDefault(); if (window.AdminAuth) AdminAuth.logout(); location.href = "login.html"; return; }
-  const sw = e.target.closest("[data-admin-switch]");
-  if (sw && window.AdminAuth) { e.preventDefault(); AdminAuth.login(sw.dataset.adminSwitch); const here = location.pathname.split("/").pop() || "dashboard.html"; location.href = AdminAuth.canPage(here.replace(".html", "")) ? here : "dashboard.html"; }
 });
 
 /* ---- Admin slide-in menu (small screens) ---- */
