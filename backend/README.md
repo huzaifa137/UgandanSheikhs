@@ -39,6 +39,17 @@ php artisan serve
 Open http://127.0.0.1:8000 and log in. Sheikhs: add, edit, publish/unpublish, delete (soft). **Export catalog** button = `php artisan catalog:export`.
 Public sign-up does not exist: admins are created only with `admin:create` on the server.
 
+## The app's own admin UI (Step 4c-2a)
+```
+php artisan migrate
+php artisan admin:create you@example.com --name="Your Name" --role=super_admin
+php artisan admin:ui
+php artisan serve
+```
+Open http://127.0.0.1:8000/console. `admin:ui` copies `artistcamp/` (same design as the app) into `public/ui` and connects its sign-in to this server;
+run it again whenever the UI changes in the mobile repo. Roles: `super_admin`, `editor`, `moderator`, `sheikh` (needs `--sheikh=<id>`).
+**Edits in this UI are not saved to MySQL yet (next slice 4c-2b);** the plain pages at `/admin` still save sheikhs until then.
+
 ## Rules (do not break)
 - **Ids are text** (`ssenjala`, `alb-21`, `trk-53`, `book-1`) and are permanent: phones store likes/history by id.
 - Catalog field names only ever get **added**, never renamed (`schema` stays 1). See `PROJECT_STATUS.md` section 7.

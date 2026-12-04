@@ -52,6 +52,7 @@ tools/test-catalog.js    `node tools/test-catalog.js` — runs the real boot + d
 tools/catalog-sample.json  tiny example catalog (schema 1) used by the test
 tools/catalog-seed.json    FULL catalog made from the sample data (`node tools/export-sample-catalog.js`); loaded by the Laravel seeder
 tools/validate-catalog.js  `node tools/validate-catalog.js file.json` checks ids and links before publishing
+tools/test-admin-auth.js    `node tools/test-admin-auth.js` — runs the real admin-core.js in a fake browser (12 checks: demo sign-in vs real server sign-in). Run it after touching `AdminAuth` / `login.html`
 backend/                   Laravel drop-in kit (migration, CatalogCodec, catalog:export, seeder, tests) — read backend/README.md
 android/               Capacitor Android project (committed)
   app/src/main/java/com/ugandansheikhs/app/
@@ -76,6 +77,8 @@ PROJECT_STATUS.md      this file
 
 ## 5. Roadmap (tick as done; keep order)
 
+> **NEXT IN LINE: Step 4c-2b** (write-through sync so edits in the admin UI reach MySQL), then 4c-3, 4d (hosting/mirrors/signing), Step 5 (audio/downloads/backup file), then optional user accounts + sync (see section 10).
+
 - [x] **Step 1 — Capacitor shell + CI APK build** (UI unchanged, runs from inside the APK).
 - [x] **Step 2 — Offline-proof UI**: self-hosted fonts (Inter, Amiri latin+arabic), reader top-bar fix (removed `viewport-fit=cover` from `reader.html`), safe areas, app icon, light status-bar icons.
 - [x] **Step 2b/2c — Themed splash + flicker fix** *(verified on device 2026-12-04)*
@@ -93,7 +96,13 @@ PROJECT_STATUS.md      this file
 - [~] **Step 4 — Laravel + MySQL backend** *(in slices)*
   - [x] **4a (done, tested without Laravel)**: `backend/` drop-in kit: migration for catalog tables (string ids), `CatalogCodec` (catalog.json <-> rows, publishing rules), `php artisan catalog:export` (writes `public/catalog.json` + `artistcamp/js/catalog.bundle.js`), `CatalogSeeder` (loads the sample catalog), `tools/export-sample-catalog.js`, `tools/validate-catalog.js`, `backend/tests/catalog_roundtrip.php`. See `backend/README.md`.
   - [x] **4b (done 2026-12-04, run for real by the owner)**: Laravel project `ugandan-sheikhs-admin` created, migrate + seed + `catalog:export` work (10 sheikhs, 21 series, 60 lectures, 1 book). Still to do by owner: put the project in its own **private** repo; never commit `.env`.
-  - [~] **4c**: admin login + CRUD. **Slice 1 done (untested in Laravel by the assistant)**: `admin:create`, login/logout, sheikhs list/add/edit/publish/delete, Export button (`backend/app`, `routes`, `resources`). **Next slices**: series (albums), lectures (tracks, with series + book link), books, genres; uploads come in Step 5.
+  - [~] **4c — admin = the app's OWN admin UI (`artistcamp/admin/`, same design), served by Laravel** *(decided by the owner 2026-12-04; the plain Blade admin at `/admin` is only a temporary stop-gap and will be deleted when 4c-3 lands)*
+    - **How it works**: `php artisan admin:ui` copies `artistcamp/` to the Laravel project's `public/ui` and puts `window.US_ADMIN_API = "/api/admin"` in front of `js/admin-core.js` = **server mode** (real sign-in, no demo accounts). Without that line (static hosting/prototype) the demo accounts still work. The app never talks to Laravel: it only reads `catalog.json`; the admin is a publishing tool, so it may die without hurting installed apps.
+    - [x] **4c-1** Blade login + sheikhs CRUD (stop-gap, persists to MySQL today).
+    - [~] **4c-2a (this patch, untested in Laravel by the assistant; JS auth tested with `tools/test-admin-auth.js`)**: users get `role/sheikh_id/status` (migration `..000002`), `admin:create --role=`, JSON `/api/admin/login|logout|me` (session cookie + CSRF + throttle), `admin:ui`, `/console` shortcut, `admin-core.js` + `login.html` server mode. **Edits made in this UI are still saved only in the browser (localStorage) — not in MySQL yet.**
+    - [ ] **4c-2b**: write-through sync: pull the full admin catalog (drafts, trash) from Laravel; push every `Admin.patch/create/remove/restore/setStatus` to `/api/admin/{kind}/{id}` (server re-checks role + sheikh scope); start with sheikhs, then series, lectures, books, genres. Reuse `CatalogCodec` + `USCatalog.apply()`; clear stale `AdminDB` overlays after a successful pull.
+    - [ ] **4c-3**: Export-catalog button inside the UI, staff management (`users.html`/`roles.html` on real users), audit log + settings stored on the server; then delete the Blade admin.
+    - **Before Play release (Step 6)**: strip `artistcamp/admin/` from the APK build (CI step before `cap sync`). Today the admin pages and their demo login ARE inside the APK: harmless (no server, no data) but must not ship.
   - [ ] **4d**: hosting + mirrors (Vercel/GitHub Pages/Cloudflare) serving `catalog.json`; fill `MIRRORS` in `js/catalog.refresh.js`; catalog signing (see section 7.2).
   - Optional extras later: users, comments, likes sync (must fail gracefully offline).
 - [ ] **Step 5 — Audio & files**: Opus pipeline; `js/media.js` (resolve local file → bundled → mirrors); download manager with `@capacitor/filesystem` (`downloads.html`); import lecture from file (WhatsApp/Bluetooth sharing); fix **Download PDF / Share this page** in `reader.html` (WebView ignores normal download links → use Filesystem + Share).
@@ -113,6 +122,7 @@ PROJECT_STATUS.md      this file
 - `MIRRORS` in `js/catalog.refresh.js` is empty, so nothing refreshes yet (by design until Step 4 hosting exists).
 - The catalog cache lives in `localStorage` (~5 MB). A big catalog needs IndexedDB/Filesystem caching (boot must stay synchronous, so keep a small index in localStorage).
 - A refreshed catalog is used from the next page load, not instantly.
+- The admin pages (`artistcamp/admin/`) and their demo login are inside the APK today (webDir = `artistcamp`). Harmless, but strip them before the Play release (Step 6).
 - Sample data (fake follower counts, placeholder lectures/comments) is still what users see until the real catalog ships.
 
 ---
@@ -146,6 +156,7 @@ PROJECT_STATUS.md      this file
 
 ## 9. Update log (newest first)
 
+- **2026-12-04** — Step 4c-2a: the app's own admin UI served by Laravel with REAL sign-in: migration (users.role/sheikh_id/status), `admin:create --role`, `ApiAuthController` (`/api/admin/me|login|logout`), `admin:ui` (copies UI to `public/ui`, server mode), `admin-core.js`/`login.html` server mode, `tools/test-admin-auth.js`. Edits still not saved to MySQL (4c-2b).
 - **2026-12-04** — Step 4c slice 1: admin login + sheikhs CRUD in `backend/` (Artist model, AuthController, SheikhController, Blade views, `admin:create`). 4b verified by the owner.
 - **2026-12-04** — Step 4b fix 2: seed catalog contained a runtime flag `_del` on the book (not a column) -> books insert failed. Exporter drops it, `CatalogCodec::toRows` ignores any `_`-prefixed field, seed regenerated.
 - **2026-12-04** — Step 4b fix: first real Laravel run found `CatalogSeeder` crashing (multi-row insert with differing columns; `alb-21` has `art`). Rows are now inserted in groups with identical columns; `setup.ps1` stops on any failed command instead of printing "Done".
@@ -155,3 +166,8 @@ PROJECT_STATUS.md      this file
 - **2026-12-04** — Step 2b: themed splash (`index.html`), `ThemeBridge` native plugin + `theme.js` sync, neutral native splash, added this file.
 - **2026-12-03** — Step 2: self-hosted fonts, reader top-bar fix, icon/splash assets, `capacitor.config.json` system-bar settings.
 - **2026-12-03** — Step 1: Capacitor shell; CI fixed (Node 24, preinstalled Android SDK, `working-directory: android`).
+
+## 10. Decisions by the owner (2026-12-04)
+
+- Admin panel = the existing admin UI in `artistcamp/admin/` (same look), wired to Laravel. Must never make the app depend on the server.
+- **User sign-in is wanted, but OPTIONAL and additive** (later step, after Step 5): the app works fully without an account; an account only adds cross-device sync/backup of likes, history, bookmarks, reading position. Sync = local queue that fails quietly. Plan: (1) local **backup/restore file** first (no server), (2) accounts later; API base URL may be carried in `catalog.json` (additive field) **only after catalog signing exists**, so a moved domain needs no app update. Play needs in-app account deletion, privacy policy, Data safety form; email verification/reset needs a mail service.

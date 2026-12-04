@@ -48,17 +48,23 @@
     const qs = new URLSearchParams(location.search);
     if (qs.get("expired")) { $("expired").hidden = false; $("expired").innerHTML = ICONS.clock + "<div>You were signed out because of inactivity. Please sign in again.</div>"; }
     const next = (qs.get("next") || "dashboard.html").replace(/[^\w.#-]/g, "") || "dashboard.html";
-    function go(id) {
-      if (!AdminAuth.login(id)) return toast("That account is disabled", "warning");
+    function done() {
       const m = AdminAuth.me(), page = next.split("#")[0].replace(".html", "");
       toast(`Signed in as ${m.name}`, "success");
       setTimeout(() => { location.href = AdminAuth.canPage(page) ? next : "dashboard.html"; }, 450);
     }
+    function go(id) {
+      if (!AdminAuth.login(id)) return toast("That account is disabled", "warning");
+      done();
+    }
+    /* served by Laravel (admin:ui): real sign-in, no demo accounts */
+    if (window.US_ADMIN_API) $("roles").parentElement.hidden = true;
     $("login-form").addEventListener("submit", (e) => {
       e.preventDefault(); $("e-email").textContent = $("e-pw").textContent = "";
       const email = $("email").value.trim().toLowerCase(), pw = $("pw").value;
       if (!/^\S+@\S+\.\S+$/.test(email)) return ($("e-email").textContent = "Enter your email address.");
       if (!pw) return ($("e-pw").textContent = "Enter your password.");
+      if (window.US_ADMIN_API) { AdminAuth.serverLogin(email, pw).then(done).catch((err) => { $("e-pw").textContent = err.message; }); return; }
       const m = AdminAuth.staff().find((s) => s.email.toLowerCase() === email);
       if (!m) return ($("e-email").textContent = "No staff account uses that email.");
       go(m.id);

@@ -44,4 +44,7 @@ php artisan db:seed --class=CatalogSeeder --force
 if ($LASTEXITCODE -ne 0) { throw "seeder failed" }
 php artisan catalog:export
 if ($LASTEXITCODE -ne 0) { throw "catalog:export failed" }
+php artisan admin:ui
+if ($LASTEXITCODE -ne 0) { throw "admin:ui failed" }
+Write-Host "Next: php artisan admin:create you@example.com --name=YourName --role=super_admin   then   php artisan serve   then open http://127.0.0.1:8000/console" -ForegroundColor Yellow
 Write-Host "Done. public\catalog.json and the app bundle were written." -ForegroundColor Green

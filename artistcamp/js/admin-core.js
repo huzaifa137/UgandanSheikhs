@@ -62,7 +62,22 @@
     { id: "stf-4", name: (ARTISTS[0] || {}).name || "Sheikh", email: "hamza@ugandansheikhs.dev", role: "sheikh", sheikhId: (ARTISTS[0] || {}).id, status: "Active", created: "2026-04-02T08:00:00Z" },
     { id: "stf-5", name: (ARTISTS[5] || ARTISTS[0] || {}).name || "Sheikh", email: "swiddiq@ugandansheikhs.dev", role: "sheikh", sheikhId: (ARTISTS[5] || ARTISTS[0] || {}).id, status: "Active", created: "2026-04-09T08:00:00Z" },
   ];
-  function staffList() { const d = db(); if (!d.staff) { d.staff = seedStaff(); save(); } return d.staff; }
+  /* Server mode: when this admin is served by the Laravel project, `php artisan admin:ui` puts
+     `window.US_ADMIN_API = "/api/admin"` in front of this file. Then sign-in is REAL (server session) and the
+     account comes from the server. Without it (static hosting / prototype) the demo accounts above are used. */
+  const API = typeof window !== "undefined" && window.US_ADMIN_API ? String(window.US_ADMIN_API).replace(/\/$/, "") : null;
+  const SERVER_USER_KEY = "us_admin_server_user";
+  const readServerUser = () => { try { return JSON.parse(localStorage.getItem(SERVER_USER_KEY) || "null"); } catch { return null; } };
+  const xsrf = () => { const m = (typeof document !== "undefined" && document.cookie || "").match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; };
+  function api(method, path, body) {
+    const opt = { method, credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } };
+    if (method !== "GET") { opt.headers["Content-Type"] = "application/json"; opt.headers["X-XSRF-TOKEN"] = xsrf(); if (body) opt.body = JSON.stringify(body); }
+    return fetch(API + path, opt);
+  }
+  function staffList() {
+    if (API) { const u = readServerUser(); return u ? [u] : []; }
+    const d = db(); if (!d.staff) { d.staff = seedStaff(); save(); } return d.staff;
+  }
   function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
   function writeSession(s) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch {} }
 
@@ -79,7 +94,25 @@
       Audit.log({ action: "Signed in", kind: "session", id: m.id, label: m.name, detail: ROLES[m.role].label, silentIfNoSession: true, who: m });
       return true;
     },
-    logout(reason) { const m = this.me(); if (m) Audit.log({ action: reason || "Signed out", kind: "session", id: m.id, label: m.name }); try { localStorage.removeItem(SESSION_KEY); } catch {} },
+    /* real sign-in against Laravel (server mode only); resolves with the account, rejects with a message to show */
+    async serverLogin(email, password) {
+      if (!API) throw new Error("Server sign-in is not available here.");
+      const down = "Can't reach the server. Check that it is running and try again.";
+      try { await api("GET", "/me"); } catch { throw new Error(down); }      // also gives us the CSRF cookie
+      let r; try { r = await api("POST", "/login", { email, password }); } catch { throw new Error(down); }
+      if (r.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
+      if (r.status === 419) throw new Error("This page expired. Reload it and try again.");
+      if (r.status === 422) throw new Error("Wrong email or password.");
+      if (!r.ok) throw new Error(`Sign-in failed (${r.status}).`);
+      const u = await r.json();
+      try { localStorage.setItem(SERVER_USER_KEY, JSON.stringify(u)); } catch {}
+      if (!this.login(u.id)) throw new Error("That account is disabled.");
+      return u;
+    },
+    logout(reason) {
+      const m = this.me(); if (m) Audit.log({ action: reason || "Signed out", kind: "session", id: m.id, label: m.name }); try { localStorage.removeItem(SESSION_KEY); } catch {}
+      if (API) { try { localStorage.removeItem(SERVER_USER_KEY); } catch {} try { api("POST", "/logout").catch(() => {}); } catch {} }
+    },
     can(perm) { const r = this.role(); if (!r) return false; const p = PERMS[r]; return p.includes("*") || p.includes(perm); },
     canPage(id) { const r = this.role(); return !!r && (!PAGE_ACCESS[id] || PAGE_ACCESS[id].includes(r)); },
     sheikhScope() { const m = this.me(); return m && m.role === "sheikh" ? m.sheikhId : null; },
@@ -720,6 +753,12 @@
     /* called by initAdminPage() in shell.js. Returns false if the page must not render. */
     boot(active) {
       if (!AdminAuth.me()) { location.replace(`login.html?next=${encodeURIComponent(location.pathname.split("/").pop() + location.hash)}`); return false; }
+      if (API) {     // the server is the authority: if its session ended, so does ours (offline = keep going)
+        api("GET", "/me").then((r) => {
+          if (r.status === 401) { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); }
+          else if (r.ok) r.json().then((u) => { try { localStorage.setItem(SERVER_USER_KEY, JSON.stringify(u)); } catch {} }).catch(() => {});
+        }).catch(() => {});
+      }
       Admin.autoPurge();
       return true;
     },
