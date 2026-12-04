@@ -202,6 +202,126 @@
   const KIND_LABEL = { artist: "Sheikh", album: "Series", track: "Lecture", user: "User", comment: "Comment", book: "Book", genre: "Topic" };
   const rowLabel = (kind, r) => (!r ? "" : kind === "artist" || kind === "user" || kind === "genre" ? r.name : kind === "comment" ? `${r.user}: ${String(r.body).slice(0, 40)}…` : r.title);
 
+
+  /* ---------------------------------------------------------------
+     Server sync (Step 4c-2b) — server mode only (window.US_ADMIN_API).
+     Every Admin.patch/create/remove/restore on a synced kind is pushed to /api/admin/<kind>/<id>; the server re-checks role + scope.
+     A failed push because the server is unreachable is queued (localStorage) and retried; a refused one (403/409/422) is dropped,
+     the person is told why, and the list is pulled again so the screen shows what the server really has.
+     Synced kinds so far: artist (sheikhs). Series, lectures, books and topics follow.
+     --------------------------------------------------------------- */
+  const SYNC = { artist: { path: "sheikhs", fields: ["name", "bio", "city", "country", "status", "verified", "followers", "listeners", "genre", "img", "cover"] } };
+  const QUEUE_KEY = "us_admin_pending";
+  const Sync = {
+    on: !!API, tables: [],
+    kinds() { return Object.keys(SYNC); },
+    synced(kind) { return !!API && !!SYNC[kind]; },
+    _q() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); } catch { return []; } },
+    _saveQ(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch {} },
+    pending() { return this._q().length; },
+    _body(kind, o) {
+      const b = {}; SYNC[kind].fields.forEach((k) => { if (o && o[k] !== undefined) b[k] = o[k]; });
+      ["img", "cover"].forEach((k) => { if (typeof b[k] === "string" && /^data:/i.test(b[k])) delete b[k]; });     // inline photos stay on this device until uploads exist (Step 5)
+      return b;
+    },
+    _say(msg, tone) { try { if (typeof toast === "function") toast(msg, tone || "warning"); } catch {} },
+    /* one request; returns "ok" | "offline" | "refused" */
+    async _send(op) {
+      const base = "/" + SYNC[op.kind].path;
+      let method, path, body;
+      if (op.type === "create") { method = "POST"; path = base; body = { id: op.id, ...op.body }; }
+      else if (op.type === "patch") { method = "PATCH"; path = `${base}/${encodeURIComponent(op.id)}`; body = op.body; }
+      else if (op.type === "remove") { method = "DELETE"; path = `${base}/${encodeURIComponent(op.id)}`; }
+      else { method = "POST"; path = `${base}/${encodeURIComponent(op.id)}/restore`; }
+      let r; try { r = await api(method, path, body); } catch { return "offline"; }
+      if (r.status === 401) { AdminAuth.logout("Session expired"); try { location.replace("login.html?expired=1"); } catch {} return "refused"; }
+      if (r.status >= 500 || r.status === 419 || r.status === 429) return "offline";            // try again later
+      if (r.ok) return "ok";
+      let msg = ""; try { msg = ((await r.json()) || {}).message || ""; } catch {}
+      this._say(msg || `The server did not accept that change (${r.status}).`);
+      return "refused";
+    },
+    /* called by Admin.* after the local change; never throws */
+    push(type, kind, id, body) {
+      if (!this.synced(kind)) return;
+      const op = { type, kind, id, body: body || {} };
+      if (op.type === "patch" && !Object.keys(op.body).length) return;
+      const q = this._q();
+      // a patch merges into a queued create/patch of the same row, so the server sees one tidy request
+      const last = q[q.length - 1];
+      if (op.type === "patch" && last && last.kind === kind && last.id === id && (last.type === "patch" || last.type === "create")) { Object.assign(last.body, op.body); this._saveQ(q); }
+      else { q.push(op); this._saveQ(q); }
+      this.flush();
+    },
+    async flush() {
+      if (!API || this._busy) return; this._busy = true;
+      let refused = false;
+      try {
+        for (let q = this._q(); q.length; q = this._q()) {
+          const res = await this._send(q[0]);
+          if (res === "offline") { this._banner(); return; }
+          const nq = this._q(); nq.shift(); this._saveQ(nq);                 // ok or refused: this op is finished
+          if (res === "refused") { refused = true; if (q[0].type === "create") this._dropLocal(q[0].kind, q[0].id); }
+        }
+        this._banner();
+      } finally { this._busy = false; }
+      if (refused) this.pull();
+    },
+    _dropLocal(kind, id) {
+      const c = COLL()[kind], i = c.findIndex((x) => x.id === id); if (i >= 0) c.splice(i, 1);
+      const d = db(); if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== id); delete d.ent[kind][id]; save();
+    },
+    /* "Publish catalog": the same as `php artisan catalog:export` (super admin / editor only; the server checks) */
+    async exportCatalog() {
+      if (!API) throw new Error("Publishing needs the server.");
+      if (this.pending()) await this.flush();
+      if (this.pending()) throw new Error("Some changes are not saved to the server yet. Retry, then publish.");
+      let r; try { r = await api("POST", "/export"); } catch { throw new Error("Can't reach the server."); }
+      let j = {}; try { j = await r.json(); } catch {}
+      if (!r.ok) throw new Error(j.message || `Publishing failed (${r.status}).`);
+      return j.message || "Catalog published.";
+    },
+    _banner() {
+      if (typeof document === "undefined" || !document.body) return;
+      let b = document.getElementById("sync-banner"); const n = this.pending();
+      if (!n) { if (b) b.remove(); return; }
+      if (!b) { b = document.createElement("a"); b.id = "sync-banner"; b.className = "maint-banner"; b.href = "#"; b.addEventListener("click", (e) => { e.preventDefault(); this.flush(); }); document.querySelector(".admin-main")?.prepend(b); }
+      b.innerHTML = `${icon("alertTriangle")}<span>${n} change${n === 1 ? "" : "s"} not saved to the server yet. Click to retry.</span>`;
+    },
+    /* Server → screen. Rows the server has replace the local copy (only the synced fields); local overlays of those fields are cleared. */
+    async pull() {
+      if (!API) return false;
+      if (this.pending()) { await this.flush(); if (this.pending()) return false; }      // never overwrite edits the server has not seen yet
+      let ok = false;
+      for (const kind of this.kinds()) {
+        let r; try { r = await api("GET", "/" + SYNC[kind].path); } catch { return ok; }
+        if (!r.ok) { if (r.status === 401) { AdminAuth.logout("Session expired"); try { location.replace("login.html?expired=1"); } catch {} } return ok; }
+        const list = ((await r.json()) || {})[SYNC[kind].path] || [];
+        this._apply(kind, list); ok = true;
+      }
+      this.tables.forEach((t) => { try { t.refresh(); } catch {} });
+      try { document.dispatchEvent(new CustomEvent("us-admin-synced")); } catch {}
+      return ok;
+    },
+    _apply(kind, list) {
+      const coll = COLL()[kind], d = db(), fields = SYNC[kind].fields; let touched = false;
+      list.forEach((srv) => {
+        let row = coll.find((x) => x.id === srv.id);
+        if (!row) {
+          row = { id: srv.id, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", verified: false, featured: false, status: "Draft" };
+          if (kind === "artist") { row.img = (typeof AVATAR === "function" ? AVATAR(srv.name || srv.id, 400) : ""); row.cover = ""; }
+          coll.push(row);
+        }
+        fields.forEach((k) => { if (srv[k] === undefined || srv[k] === null) return; if ((k === "img" || k === "cover") && srv[k] === "") return; row[k] = srv[k]; });
+        row._del = !!srv.deleted;
+        const ov = d.ent[kind][srv.id]; if (ov) { fields.forEach((k) => { if (!((k === "img" || k === "cover") && typeof ov[k] === "string" && /^data:/i.test(ov[k]))) delete ov[k]; }); if (!Object.keys(ov).length) delete d.ent[kind][srv.id]; }
+        if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== srv.id);
+        touched = true;
+      });
+      if (touched) save();
+    },
+  };
+
   const Admin = {
     KIND_LABEL,
     collection(kind) { return COLL()[kind] || []; },
@@ -216,6 +336,7 @@
       if (d.created[kind] && d.created[kind].some((x) => x.id === id)) Object.assign(d.created[kind].find((x) => x.id === id), patch);
       d.ent[kind][id] = { ...(d.ent[kind][id] || {}), ...patch };
       save();
+      if (opts.sync !== false) Sync.push("patch", kind, id, Sync.synced(kind) ? Sync._body(kind, patch) : {});
       if (opts.audit !== false) {
         const changed = Object.keys(patch).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(patch[k]));
         if (changed.length) Audit.log({ action: opts.action || "Edited", kind, id, label: rowLabel(kind, row), detail: changed.map((k) => `${k}: ${short(before[k])} → ${short(patch[k])}`).join("; ") });
@@ -250,6 +371,7 @@
         Audit.log({ action: "Deleted", kind, id, label: t.label, detail: "Moved to trash", undo: { type: "restore", tid: t.tid } });
       });
       save();
+      done.forEach((t) => Sync.push("remove", kind, t.id));
       return done;
     },
     restore(tid, opts = {}) {
@@ -258,6 +380,7 @@
       d.trash.splice(i, 1);
       const r = this.find(t.kind, t.id); if (r) r._del = false;
       save();
+      Sync.push("restore", t.kind, t.id);
       if (!opts.silent) Audit.log({ action: "Restored", kind: t.kind, id: t.id, label: t.label, detail: "Back from trash" });
       return true;
     },
@@ -280,6 +403,7 @@
     create(kind, obj) {
       const d = db(); d.created[kind].push(obj); this.collection(kind).push(obj); obj._del = false;
       Audit.log({ action: "Created", kind, id: obj.id, label: rowLabel(kind, obj) });
+      Sync.push("create", kind, obj.id, Sync.synced(kind) ? Sync._body(kind, obj) : {});
       return obj;
     },
     nextId(kind) {
@@ -528,6 +652,7 @@
       this.o = { getId: (r) => r.id, pageSize: 10, select: true, ...o };
       this.s = { q: "", f: {}, tab: o.tabs ? o.tabs.options[0].v : "", sort: o.defaultSort ? { ...o.defaultSort } : null, page: 1, size: this.o.pageSize, sel: new Set(), allMatching: false };
       this._build(); this.render();
+      if (typeof Sync !== "undefined") Sync.tables.push(this);
     }
     _views() { const d = db(); return (d.filters[this.o.id] = d.filters[this.o.id] || []); }
     _build() {
@@ -760,6 +885,7 @@
         }).catch(() => {});
       }
       Admin.autoPurge();
+      if (API) setTimeout(() => Sync.pull(), 0);       // after the page has built its tables, so they can refresh
       return true;
     },
     after(active) {
@@ -881,5 +1007,5 @@
     clear(commentId) { const d = db(); d.mod.cleared = d.mod.cleared || {}; d.mod.cleared[commentId] = true; save(); },
   };
 
-  Object.assign(window, { esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
+  Object.assign(window, { AdminSync: Sync, esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
 })();

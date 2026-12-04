@@ -1,0 +1,117 @@
+/* Run: node tools/test-admin-sync.js   (no dependencies). Loads the REAL data.js + admin-core.js in a fake browser and checks
+   Step 4c-2b: edits made in the admin UI reach the server (and come back), queue when offline, and the server's "no" is honoured. */
+const fs = require("fs"), vm = require("vm"), path = require("path");
+const js = (f) => fs.readFileSync(path.join(__dirname, "..", "artistcamp", "js", f), "utf8");
+let fails = 0;
+const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
+
+function browser({ api, fetchImpl, store = {} }) {
+  const calls = [], win = {};
+  const noop = () => {};
+  const el = () => new Proxy(function () {}, { get: (t, k) => (k === "style" || k === "dataset" || k === "classList" ? new Proxy({}, { get: () => noop }) : noop), apply: () => el() });
+  const ctx = vm.createContext(Object.assign(win, {
+    window: win, console, URL, Object, Array, JSON, Date, Math, Error, Promise, Set, Map, RegExp, Number, String, parseInt, isNaN, setTimeout, setInterval: noop, clearTimeout: noop,
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
+    document: { currentScript: { src: "https://localhost/js/data.js" }, addEventListener: noop, readyState: "loading", cookie: "XSRF-TOKEN=tok%3D123", getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: el, body: el(), documentElement: el() },
+    indexedDB: {}, navigator: {}, location: { protocol: "https:", pathname: "/admin/login.html", replace: (u) => calls.push("replace:" + u) },
+    fetch: (url, opt) => { calls.push(`${(opt && opt.method) || "GET"} ${url}`); return fetchImpl(url, opt || {}); },
+    addEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop }),
+  }));
+  if (api) win.US_ADMIN_API = api;
+  vm.runInContext(js("catalog.boot.js"), ctx);
+  vm.runInContext(js("data.js"), ctx);
+  vm.runInContext(js("admin-core.js"), ctx);
+  return { ctx, store, calls, get: (e) => vm.runInContext(e, ctx) };
+}
+const res = (status, body) => Promise.resolve({ status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) });
+const user = { id: "usr-1", name: "Huzaifa", email: "h@example.com", role: "super_admin", status: "Active", sheikhId: null };
+const signedIn = () => ({ us_admin_server_user: JSON.stringify(user), us_admin_session: JSON.stringify({ staffId: "usr-1", at: Date.now(), last: Date.now() }) });
+const reqs = []; let mode = "ok", serverList = [];
+const server = (url, o) => {
+  reqs.push({ m: o.method || "GET", url, body: o.body ? JSON.parse(o.body) : null });
+  if (mode === "offline") return Promise.reject(new Error("offline"));
+  if (mode === "403") return (o.method || "GET") === "GET" ? res(200, { sheikhs: serverList }) : res(403, { message: "Only editors and super admins can delete sheikhs." });
+  if (mode === "409") return (o.method || "GET") === "GET" ? res(200, { sheikhs: serverList }) : res(409, { message: "A sheikh with this name already exists." });
+  if ((o.method || "GET") === "GET") return res(200, { sheikhs: serverList });
+  return res(200, {});
+};
+const last = () => reqs[reqs.length - 1];
+
+(async () => {
+  // 0) prototype mode (no server): nothing is ever sent
+  let b = browser({ api: null, fetchImpl: () => { throw new Error("no network expected"); } });
+  b.get("AdminAuth.login('stf-1')");
+  const id0 = b.get("ARTISTS[0].id");
+  b.get(`Admin.patch('artist', '${id0}', { name: 'Edited locally' })`);
+  ok(b.calls.length === 0 && b.get("AdminSync.pending()") === 0, "no server: edits stay in the browser, nothing sent or queued");
+
+  // 1) server mode
+  b = browser({ api: "/api/admin", store: signedIn(), fetchImpl: server });
+  const A = (e) => b.get(e), id = A("ARTISTS[0].id");
+  A(`Admin.patch('artist', '${id}', { name: 'New Name', status: 'Draft', featured: true })`); await tick();
+  ok(last().m === "PATCH" && last().url === `/api/admin/sheikhs/${id}`, "edit -> PATCH /api/admin/sheikhs/<id>");
+  ok(JSON.stringify(last().body) === JSON.stringify({ name: "New Name", status: "Draft" }), "only server-known fields are sent (featured stays in the browser)");
+  ok(A("AdminSync.pending()") === 0, "queue is empty after success");
+
+  const n = reqs.length;
+  A(`Admin.patch('artist', '${id}', { img: 'data:image/jpeg;base64,AAAA' })`); await tick();
+  ok(reqs.length === n, "an inline (data:) photo is never sent to the server");
+
+  A(`Admin.setStatus('artist', ['${id}'], 'Published')`); await tick();
+  ok(last().m === "PATCH" && last().body.status === "Published", "publish toggle -> PATCH status");
+
+  A(`Admin.create('artist', { id: 'new-sheikh', name: 'New Sheikh', city: 'Gulu', country: 'Uganda', status: 'Draft', followers: '0', listeners: '0', genre: 'Islamic Studies', verified: false, featured: false, img: 'data:image/svg+xml;utf8,x', cover: '' })`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/sheikhs" && last().body.id === "new-sheikh" && last().body.name === "New Sheikh" && last().body.img === undefined, "create -> POST with the permanent id");
+
+  const done = A(`Admin.remove('artist', ['new-sheikh']).map((t) => t.tid)`); await tick();
+  ok(last().m === "DELETE" && last().url === "/api/admin/sheikhs/new-sheikh", "move to trash -> DELETE");
+  A(`Admin.restore('${done[0]}')`); await tick();
+  ok(last().m === "POST" && last().url === "/api/admin/sheikhs/new-sheikh/restore", "restore from trash -> POST .../restore");
+
+  // series / lectures are not synced yet: no request
+  const m0 = reqs.length; A(`Admin.patch('track', TRACKS[0].id, { title: 'x' })`); await tick();
+  ok(reqs.length === m0, "kinds not synced yet (lectures) send nothing");
+
+  // 2) offline: queued, kept, retried, merged
+  mode = "offline"; const m1 = reqs.length;
+  A(`Admin.patch('artist', '${id}', { city: 'Mbale' })`); await tick();
+  A(`Admin.patch('artist', '${id}', { bio: 'Hello' })`); await tick();
+  ok(A("AdminSync.pending()") === 1 && JSON.parse(b.store["us_admin_pending"])[0].body.city === "Mbale" && JSON.parse(b.store["us_admin_pending"])[0].body.bio === "Hello", "server unreachable: changes are queued, two edits of one row merge into one");
+  ok(reqs.length - m1 >= 1 && A(`ARTISTS.find((x) => x.id === '${id}').city`) === "Mbale", "the screen keeps the edit while it waits");
+  const g = reqs.length; await A("AdminSync.pull()");
+  ok(!reqs.slice(g).some((r) => r.m === "GET"), "pull never overwrites the screen while changes are still waiting");
+  mode = "ok"; await A("AdminSync.flush()"); await tick();
+  ok(A("AdminSync.pending()") === 0 && last().m === "PATCH" && last().body.city === "Mbale", "back online: the queue is sent and cleared");
+
+  // 3) the server says no: person is told, queue drops it, list is pulled again
+  mode = "403"; serverList = [{ id, name: "Server Name", city: "Kampala", country: "Uganda", status: "Published", verified: false, deleted: false }];
+  A(`Admin.patch('artist', '${id}', { name: 'Hacked' })`); await tick(40);
+  ok(A("AdminSync.pending()") === 0, "refused change is not retried forever");
+  ok(A(`ARTISTS.find((x) => x.id === '${id}').name`) === "Server Name", "after a refusal the screen shows what the server really has");
+
+  // 4) duplicate id on create: the phantom local row is removed
+  mode = "409"; serverList = [];
+  A(`Admin.create('artist', { id: 'dup', name: 'Dup', status: 'Draft' })`); await tick(40);
+  ok(!A("ARTISTS.some((x) => x.id === 'dup')") && A("AdminSync.pending()") === 0, "refused create (409): local row removed");
+
+  // 5) pull: server rows replace local ones, new rows appear, deleted ones are hidden, stale overlays are cleared
+  mode = "ok";
+  serverList = [{ id, name: "From Server", bio: "B", city: "Jinja", country: "Uganda", status: "Published", verified: true, followers: "10", listeners: "20", genre: "Fiqh", deleted: false },
+    { id: "other-sheikh", name: "Other Sheikh", city: "Arua", status: "Draft", deleted: false },
+    { id: A("ARTISTS[1].id"), name: "Gone", status: "Published", deleted: true }];
+  A(`Admin.patch('artist', '${id}', { name: 'stale local' }, { sync: false })`);
+  A("AdminSync.pull()"); await tick(40);
+  ok(A(`ARTISTS.find((x) => x.id === '${id}').name`) === "From Server" && A(`ARTISTS.find((x) => x.id === '${id}').city`) === "Jinja", "pull: server values win");
+  ok(A("ARTISTS.find((x) => x.id === 'other-sheikh').name") === "Other Sheikh" && A("ARTISTS.find((x) => x.id === 'other-sheikh').followers") === "0", "pull: sheikh created elsewhere appears (with defaults)");
+  ok(A(`ARTISTS.find((x) => x.id === ARTISTS[1].id)._del`) === true && A("Admin.visible('artist').every((x) => x.name !== 'Gone')"), "pull: sheikh deleted on the server is hidden");
+  ok(!(JSON.parse(b.store["us_admin_db"]).ent.artist[id] || {}).name, "pull: stale local overlay of a synced field is cleared");
+  ok(A(`ARTISTS.find((x) => x.id === '${id}').featured`) === true, "pull: browser-only fields (featured) are kept");
+
+  // 6) export
+  mode = "ok"; let msg = await A("AdminSync.exportCatalog()").catch((e) => "ERR " + e.message);
+  ok(last().m === "POST" && last().url === "/api/admin/export", "Publish catalog -> POST /api/admin/export");
+
+  console.log(fails ? `\n${fails} FAILED` : "\nall passed");
+  process.exit(fails ? 1 : 0);
+})();

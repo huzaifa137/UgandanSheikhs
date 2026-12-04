@@ -30,15 +30,6 @@ php artisan catalog:export
 `catalog:export` writes `public/catalog.json` (upload to every mirror) and
 `<mobile repo>/artistcamp/js/catalog.bundle.js` (ships inside the APK). Commit + push the mobile repo to build a new APK.
 
-## Admin panel (Step 4c, slice 1: login + sheikhs)
-Copy `app/`, `routes/`, `resources/` over the Laravel project (setup.ps1 does it), then:
-```
-php artisan admin:create you@example.com --name="Your Name"
-php artisan serve
-```
-Open http://127.0.0.1:8000 and log in. Sheikhs: add, edit, publish/unpublish, delete (soft). **Export catalog** button = `php artisan catalog:export`.
-Public sign-up does not exist: admins are created only with `admin:create` on the server.
-
 ## The app's own admin UI (Step 4c-2a)
 ```
 php artisan migrate
@@ -48,7 +39,8 @@ php artisan serve
 ```
 Open http://127.0.0.1:8000/console. `admin:ui` copies `artistcamp/` (same design as the app) into `public/ui` and connects its sign-in to this server;
 run it again whenever the UI changes in the mobile repo. Roles: `super_admin`, `editor`, `moderator`, `sheikh` (needs `--sheikh=<id>`).
-**Edits in this UI are not saved to MySQL yet (next slice 4c-2b);** the plain pages at `/admin` still save sheikhs until then.
+Everything old is redirected here: `/`, `/login`, `/admin`, `/admin/sheikhs` all land in the new UI. **Sheikhs are saved to MySQL** (add, edit, publish/unpublish, trash/restore) and the **Publish catalog** button on the Sheikhs page runs `catalog:export`. Series, lectures, books and topics are still browser-only (next slices).
+After pulling this update into an existing Laravel project you can delete the dead files `app/Http/Controllers/AuthController.php`, `app/Http/Controllers/Admin/SheikhController.php` and `resources/views/admin/`, then run `php artisan route:clear` and `php artisan admin:ui`.
 
 ## Rules (do not break)
 - **Ids are text** (`ssenjala`, `alb-21`, `trk-53`, `book-1`) and are permanent: phones store likes/history by id.
@@ -57,5 +49,5 @@ run it again whenever the UI changes in the mobile repo. Roles: `super_admin`, `
 - `php backend/tests/catalog_roundtrip.php` (no Laravel needed) proves seed → database rows → catalog gives back the same catalog. Run it after touching `CatalogCodec.php`.
 
 ## What is NOT built yet (next slices)
-CRUD pages for series, lectures and books, uploads and Opus pipeline (Step 5), users/comments/likes, hosting + mirrors.
+Server sync for series, lectures, books and topics, uploads and Opus pipeline (Step 5), users/comments/likes, hosting + mirrors.
 Eloquent models are not needed for the export; add them with the admin CRUD slice.
