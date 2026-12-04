@@ -146,6 +146,7 @@ PROJECT_STATUS.md      this file
 
 ## 9. Update log (newest first)
 
+- **2026-12-04** — Step 4b (prep): `backend/setup.ps1` one-script Laravel setup; `catalog:export` now reads `config('catalog.mobile_path')` (works with `config:cache`). Still NOT run inside real Laravel by the assistant (no Composer/Packagist in its sandbox) — owner's first run is the real test.
 - **2026-12-04** — Step 4a: `backend/` Laravel kit (catalog tables, `CatalogCodec`, `catalog:export`, seeder), full seed catalog from the sample data, validator, PHP round-trip test, 3 more app tests. Steps 2c + 3 verified on device by the owner.
 - **2026-12-04** — Step 2c + Step 3: splash flicker fix (static logo, no animation, wait for window to settle, native sync deferred + deduped); catalog layer (`catalog.boot/refresh/bundle.js`, `data.js` wrapper, tags on 39 pages, small-catalog crash fixes in `data.js`/`admin-core.js`/`admin/dashboard.html`), `tools/test-catalog.js`, CORS header for `/catalog.json`, new section 7 "Serious things to consider".
 - **2026-12-04** — Step 2b: themed splash (`index.html`), `ThemeBridge` native plugin + `theme.js` sync, neutral native splash, added this file.

@@ -3,7 +3,14 @@
 A drop-in for a **fresh Laravel 11/12 project**. It adds the catalog database and the command that publishes the
 catalog the app reads. Nothing here is needed by the app at run time: the app only ever reads `catalog.json`.
 
-## Install (PowerShell, one command per line)
+## Quick install (one script)
+From a PowerShell window opened in the folder that should contain the new project:
+```
+powershell -ExecutionPolicy Bypass -File C:\path\to\UgandanSheikhs\backend\setup.ps1 -MobileRepo "C:\path\to\UgandanSheikhs"
+```
+It creates the Laravel project, copies this kit, fills `.env`, then runs migrate, the seeder and the export. Or do it by hand:
+
+## Install by hand (PowerShell, one command per line)
 ```
 composer create-project laravel/laravel ugandan-sheikhs-admin
 cd ugandan-sheikhs-admin

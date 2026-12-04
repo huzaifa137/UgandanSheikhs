@@ -38,7 +38,7 @@ class CatalogExport extends Command
         $this->info(sprintf('public/catalog.json  v%d  %d sheikhs, %d series, %d lectures, %d books (%s KB)', $catalog['version'],
             count($catalog['artists']), count($catalog['albums']), count($catalog['tracks']), count($catalog['books']), number_format(strlen($json) / 1024, 1)));
 
-        $mobile = $this->option('mobile') ?: env('CATALOG_MOBILE_PATH');
+        $mobile = $this->option('mobile') ?: config('catalog.mobile_path');
         if ($mobile) {
             $dir = rtrim($mobile, '/\\') . DIRECTORY_SEPARATOR . 'artistcamp' . DIRECTORY_SEPARATOR . 'js';
             if (!is_dir($dir)) {
