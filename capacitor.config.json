@@ -2,7 +2,14 @@
   "appId": "com.ugandansheikhs.app",
   "appName": "Ugandan Sheikhs",
   "webDir": "artistcamp",
+  "backgroundColor": "#061633",
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK"
+    }
   }
 }
