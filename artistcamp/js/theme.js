@@ -107,6 +107,24 @@
     if (pref === "system") return mq && mq.matches ? "light" : "ocean";
     return pref;
   }
+  /* ---------- Native app bridge (Android app only; does nothing in a browser) ----------
+     Tells the Android shell which theme is active so it can (1) colour the status-bar strip and the
+     window behind the page, (2) pick light/dark status-bar icons, and (3) remember the colour so the
+     next launch starts in the same theme before the page has loaded. */
+  var NATIVE_BG = { dark: "#08120F", ocean: "#061633", light: "#F5F2E9" };
+  function nativeSync(theme) {
+    try {
+      var C = window.Capacitor;
+      if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+      var P = C.Plugins || {};
+      var tb = P.ThemeBridge || (C.registerPlugin && C.registerPlugin("ThemeBridge"));
+      if (tb && tb.set) tb.set({ color: NATIVE_BG[theme] || NATIVE_BG.ocean }).catch(function () {});
+      if (P.SystemBars && P.SystemBars.setStyle) {
+        P.SystemBars.setStyle({ style: theme === "light" ? "LIGHT" : "DARK" }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
   function apply(pref) {
     var theme = resolve(pref);
     root.setAttribute("data-theme", theme);
@@ -120,6 +138,7 @@
       document.head.appendChild(meta);
     }
     if (meta) meta.setAttribute("content", CHROME[theme]);
+    nativeSync(theme);
 
     // keep any on-page controls in sync (settings picker, toggle tooltip)
     document.querySelectorAll("[data-theme-set]").forEach(function (el) {

@@ -14,6 +14,41 @@
 </head>
 
 <body>
+    <!-- Launch splash (Android app only, once per app start). Colour + logo follow the saved theme. -->
+    <style id="us-splash-css">
+        #us-splash{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;background:var(--bg-base,#061633);transition:opacity .4s ease;}
+        #us-splash.on{display:flex;}
+        #us-splash.hide{opacity:0;pointer-events:none;}
+        #us-splash img{width:min(44vw,180px);height:auto;aspect-ratio:1/1;animation:us-pop .6s ease-out both;}
+        @keyframes us-pop{from{opacity:0;transform:scale(.92);}to{opacity:1;transform:none;}}
+        @media (prefers-reduced-motion:reduce){#us-splash img{animation:none;}}
+    </style>
+    <div id="us-splash" aria-hidden="true"><img alt="" decoding="async" /></div>
+    <script>
+        (function () {
+            var el = document.getElementById("us-splash");
+            var C = window.Capacitor;
+            var isApp = !!(C && C.isNativePlatform && C.isNativePlatform());
+            var seen = false;
+            try { seen = sessionStorage.getItem("us-splash") === "1"; } catch (e) {}
+            if (!isApp || seen) { el.parentNode.removeChild(el); return; }
+            try { sessionStorage.setItem("us-splash", "1"); } catch (e) {}
+            var theme = document.documentElement.getAttribute("data-theme") || "ocean";
+            el.querySelector("img").src = theme === "ocean" ? "img/logo-mark-blue.png" : "img/logo-mark-green.png";
+            el.className = "on";
+            var start = Date.now(), done = false;
+            function hide() {
+                if (done) return; done = true;
+                var wait = Math.max(0, 900 - (Date.now() - start));
+                setTimeout(function () {
+                    el.className = "on hide";
+                    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 500);
+                }, wait);
+            }
+            window.addEventListener("load", hide);
+            setTimeout(hide, 5000);
+        })();
+    </script>
     <div class="app-shell">
         <aside class="sidebar" id="shell-sidebar"></aside>
         <div class="main">
