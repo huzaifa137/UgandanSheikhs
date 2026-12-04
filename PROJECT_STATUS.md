@@ -42,9 +42,14 @@ The UI is **finished and approved** (static HTML/CSS/JS in `artistcamp/`). Do **
 
 ```
 artistcamp/            the app UI (webDir for Capacitor)  -> css/, js/, img/, fonts/, *.html, admin/
-  js/data.js           mock data layer (global arrays; verify exact names before Step 3)
+  js/data.js           SAMPLE data layer. Globals: GENRES, ARTISTS, SERIES, ALBUMS, TRACKS, BOOKS (+ PLAYLISTS, COMMENTS… derived). Right after BOOKS it calls USCatalog.apply() so a real catalog replaces them IN PLACE
+  js/catalog.bundle.js catalog shipped inside the app (`window.US_CATALOG_BUNDLE`, null until Step 4 generates it)
+  js/catalog.boot.js   sync, loads BEFORE data.js: picks newest valid of cached/bundled catalog; defines USCatalog.apply()
+  js/catalog.refresh.js background refresh from mirrors (every 6 h max, only when online, applied on NEXT page load)
   js/theme.js          themes: ocean (default, blue), dark (Emerald Night, green), light (Ivory). Also syncs theme to the Android shell
   index.html           contains the themed launch splash (Android app only)
+tools/test-catalog.js    `node tools/test-catalog.js` — runs the real boot + data.js in a fake browser (12 checks). Run it after touching data.js/catalog.*
+tools/catalog-sample.json  example catalog (schema 1) used by the test
 android/               Capacitor Android project (committed)
   app/src/main/java/com/ugandansheikhs/app/
      MainActivity.java       registers ThemeBridge, applies saved theme colour at start
@@ -70,12 +75,17 @@ PROJECT_STATUS.md      this file
 
 - [x] **Step 1 — Capacitor shell + CI APK build** (UI unchanged, runs from inside the APK).
 - [x] **Step 2 — Offline-proof UI**: self-hosted fonts (Inter, Amiri latin+arabic), reader top-bar fix (removed `viewport-fit=cover` from `reader.html`), safe areas, app icon, light status-bar icons.
-- [~] **Step 2b — Themed splash + handoff file** *(this patch; **not yet verified on a real device**)*
+- [~] **Step 2b — Themed splash + handoff file** *(2b applied; flicker fix in the 2c patch below; **not yet verified on a real device**)*
   - Splash follows saved theme: ocean → blue bg + blue logo; dark/light → that theme's bg + **green** logo. Shown once per app start, Android app only.
   - Native splash is intentionally plain colour (no logo) — the old native logo was blurry (low-res icon upscaled).
   - `ThemeBridge` native plugin colours the status-bar strip per theme and restores it on next launch.
   - **Owner to confirm**: splash colour/logo per theme, sharpness, status-bar strip colour, icon legible in light theme.
-- [ ] **Step 3 — Catalog layer**: `js/catalog.boot.js` (sync, before `data.js`: newest of cached/bundled), `js/catalog.refresh.js` (background refresh across mirror endpoints, versioned), wrap `data.js` arrays so real catalog wins and mock is fallback. Add `<script>` tags to every page (admin pages use `../js/`).
+  - **2c fix (flicker/shake)**: logo now fixed 160px, NO scale animation, fades in only after the window stops resizing + image decoded; page underneath hidden while splash shows; native theme/system-bar sync is held back until the splash is gone and never sent twice (`theme.js`). If it still moves, look at `insetsHandling` in `capacitor.config.json` next.
+- [~] **Step 3 — Catalog layer** *(code + tests done; **not yet verified on a device**; no real catalog exists until Step 4)*
+  - `catalog.boot.js` / `catalog.refresh.js` / `catalog.bundle.js` added; `data.js` wraps its arrays; tags added to the 39 pages that load `data.js` (admin pages use `../js/`). **Any NEW page that loads `data.js` must also load `catalog.bundle.js` + `catalog.boot.js` before it and `catalog.refresh.js` (defer) after.**
+  - Rules: real catalog replaces artists+albums+tracks **together** (all-or-nothing; needs ≥1 artist and ≥1 lecture); books/genres replaced if present; otherwise sample data stays. Higher `version` wins; catalogs with a higher `schema` than the app supports are ignored.
+  - Catalog text is sanitised on load (`<` `>` stripped, `javascript:` URLs dropped).
+  - **Still to do**: put real mirror URLs in `catalog.refresh.js` (`MIRRORS`) once Step 4 hosts exist; set `"complete": true` in the production catalog so sample data can never show.
 - [ ] **Step 4 — Laravel + MySQL backend**: migrations (artists, albums/series, tracks, books, genres, users…), admin panel wiring, API for optional features, `php artisan catalog:export` (writes `public/catalog.json` + `mobile/artistcamp/js/catalog.bundle.js`), hosting + mirrors. JSON field names must match what the UI pages already read.
 - [ ] **Step 5 — Audio & files**: Opus pipeline; `js/media.js` (resolve local file → bundled → mirrors); download manager with `@capacitor/filesystem` (`downloads.html`); import lecture from file (WhatsApp/Bluetooth sharing); fix **Download PDF / Share this page** in `reader.html` (WebView ignores normal download links → use Filesystem + Share).
 - [ ] **Step 6 — Release prep**: signing keystore (backed up in 3+ places, **never committed**), signed **AAB** workflow with GitHub Secrets, Play App Signing, Play Console listing (privacy policy, Data safety form, screenshots), **Play Asset Delivery** packs for core audio.
@@ -91,22 +101,43 @@ PROJECT_STATUS.md      this file
 - Debug APK only so far (not signed for Play).
 - Not yet verified on device: everything marked `[~]` above.
 - Nothing has been tested on Android < 12 for the splash fallback.
+- `MIRRORS` in `js/catalog.refresh.js` is empty, so nothing refreshes yet (by design until Step 4 hosting exists).
+- The catalog cache lives in `localStorage` (~5 MB). A big catalog needs IndexedDB/Filesystem caching (boot must stay synchronous, so keep a small index in localStorage).
+- A refreshed catalog is used from the next page load, not instantly.
+- Sample data (fake follower counts, placeholder lectures/comments) is still what users see until the real catalog ships.
 
 ---
 
-## 7. Working agreement (how the owner wants to work)
+## 7. Serious things to consider while developing (read before every step)
+
+1. **Never depend on a domain/server at runtime.** Keep ≥3 independent mirrors (Vercel, GitHub Pages/raw, Cloudflare Pages); mirrors must send CORS headers (`vercel.json` does for `/catalog.json`). No custom domain may be the only source.
+2. **Catalog is untrusted input.** Pages build HTML from it, so a hacked mirror = script injection. Today we strip `<`/`>` and bad URL schemes. **Before launch (Step 4/6): sign `catalog.json` (e.g. Ed25519), embed the public key in the APK, verify before caching.** Never put secrets/keys/passwords in a catalog or the repo (public).
+3. **Schema is forever.** Only ADD fields. A breaking change = bump `schema` and publish a new file name; keep serving the old schema file so old installs keep working for years. Old apps ignore catalogs with a newer schema.
+4. **Identity is permanent.** `appId` `com.ugandansheikhs.app` and the signing keystore can never change once published; losing the keystore = app can't be updated. Back it up in 3+ places, never commit it.
+5. **Sample data must not ship.** Fake followers/listeners, placeholder lectures, comments and the demo Bidayat series are prototype content. Production catalog = `complete:true`. Google Play rejects deceptive content, so remove it.
+6. **Content rights and Play policy.** Get written permission from each sheikh/publisher for audio and books; privacy policy + Data safety form; comments/user content need moderation + report tools (Play UGC policy).
+7. **Size limits.** Play base AAB ≈ 200 MB → core audio via Play Asset Delivery; Opus 32–48 kbps; keep PDFs reasonable; the two big zips in the repo root (`NoSVGlogos.zip`, `Sheikhs Images.zip`, ~23 MB) should move to GitHub Releases, not git history.
+8. **Android WebView rules.** No `alert/confirm/prompt` reliance, normal download links don't work (use Filesystem + Share), splash must stay animation-free and native calls must not run during it, every page must keep the safe-area/viewport settings already fixed in Step 2.
+9. **Every page loads the catalog tags** (see Step 3) and code must tolerate a SMALL real catalog (1 sheikh, 1 lecture, no books): never hard-code `ARTISTS[5]`, `BOOKS[0]`, `SERIES[1]`. `node tools/test-catalog.js` guards this.
+10. **Yearly upkeep.** Raise `targetSdk` every year or Google hides the app; keep CI (Node 24, Java 21, preinstalled SDK) green; test on a real low-end phone, not only the latest.
+11. **Token/session safety (for Claude).** Estimate the remaining budget at the START of each session and say it. Deliver the patch in slices: land the smallest working slice first, verify it on a fresh clone, hand it over, then continue. If the budget is running low, STOP and hand over what is done (patch + updated this file) instead of starting something big. Never end a session without a patch the owner can apply.
+
+---
+
+## 8. Working agreement (how the owner wants to work)
 
 - Be **direct**: lead with the ready-to-use solution; keep explanations short and secondary.
 - Deliver **complete files or verified git patches**, not partial snippets. Verify patches with `git apply --check` on a fresh clone first.
 - Owner is on **Windows PowerShell**: give commands one per line (no `&&`).
-- Tokens are limited: don't repeat settled decisions; read this file instead of re-asking.
+- Tokens are limited: don't repeat settled decisions; read this file instead of re-asking. **Always end a session with an applicable patch** (even partial) and an updated copy of this file.
 - Keep the UI **visually identical**; fix behaviour, not design.
 - Be honest about what was **not** tested (no Android SDK in the assistant's sandbox; CI is the real test).
 
 ---
 
-## 8. Update log (newest first)
+## 9. Update log (newest first)
 
+- **2026-12-04** — Step 2c + Step 3: splash flicker fix (static logo, no animation, wait for window to settle, native sync deferred + deduped); catalog layer (`catalog.boot/refresh/bundle.js`, `data.js` wrapper, tags on 39 pages, small-catalog crash fixes in `data.js`/`admin-core.js`/`admin/dashboard.html`), `tools/test-catalog.js`, CORS header for `/catalog.json`, new section 7 "Serious things to consider".
 - **2026-12-04** — Step 2b: themed splash (`index.html`), `ThemeBridge` native plugin + `theme.js` sync, neutral native splash, added this file.
 - **2026-12-03** — Step 2: self-hosted fonts, reader top-bar fix, icon/splash assets, `capacitor.config.json` system-bar settings.
 - **2026-12-03** — Step 1: Capacitor shell; CI fixed (Node 24, preinstalled Android SDK, `working-directory: android`).

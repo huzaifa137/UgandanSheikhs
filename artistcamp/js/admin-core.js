@@ -59,8 +59,8 @@
     { id: "stf-1", name: "Amina Nakato", email: "amina@ugandansheikhs.dev", role: "super_admin", status: "Active", created: "2026-01-12T08:00:00Z" },
     { id: "stf-2", name: "Yusuf Kato", email: "yusuf@ugandansheikhs.dev", role: "editor", status: "Active", created: "2026-02-03T08:00:00Z" },
     { id: "stf-3", name: "Mariam Nabirye", email: "mariam@ugandansheikhs.dev", role: "moderator", status: "Active", created: "2026-03-18T08:00:00Z" },
-    { id: "stf-4", name: ARTISTS[0].name, email: "hamza@ugandansheikhs.dev", role: "sheikh", sheikhId: ARTISTS[0].id, status: "Active", created: "2026-04-02T08:00:00Z" },
-    { id: "stf-5", name: ARTISTS[5].name, email: "swiddiq@ugandansheikhs.dev", role: "sheikh", sheikhId: ARTISTS[5].id, status: "Active", created: "2026-04-09T08:00:00Z" },
+    { id: "stf-4", name: (ARTISTS[0] || {}).name || "Sheikh", email: "hamza@ugandansheikhs.dev", role: "sheikh", sheikhId: (ARTISTS[0] || {}).id, status: "Active", created: "2026-04-02T08:00:00Z" },
+    { id: "stf-5", name: (ARTISTS[5] || ARTISTS[0] || {}).name || "Sheikh", email: "swiddiq@ugandansheikhs.dev", role: "sheikh", sheikhId: (ARTISTS[5] || ARTISTS[0] || {}).id, status: "Active", created: "2026-04-09T08:00:00Z" },
   ];
   function staffList() { const d = db(); if (!d.staff) { d.staff = seedStaff(); save(); } return d.staff; }
   function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }

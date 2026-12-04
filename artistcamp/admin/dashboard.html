@@ -21,7 +21,10 @@
     </div>
   </div>
 
+  <script src="../js/catalog.bundle.js"></script>
+  <script src="../js/catalog.boot.js"></script>
   <script src="../js/data.js"></script>
+  <script src="../js/catalog.refresh.js" defer></script>
   <script src="../js/icons.js"></script>
   <script src="../js/shell.js"></script>
   <script src="../js/app.js"></script>
@@ -339,13 +342,13 @@
     });
     paintMod();
 
-    const book = BOOKS[0], ss = ARTISTS.find((a) => a.id === book.sheikhId);
+    const book = BOOKS[0] || { title: "A book", sheikhId: null }, ss = ARTISTS.find((a) => a.id === book.sheikhId);
     const activity = [
       ["book", `<strong>${escapeHTML(book.title)}</strong> was linked to ${lecturesOfBook(book).length} lectures`, "18 min ago"],
-      ["upload", `${escapeHTML(TRACKS[0].artist)} published “${escapeHTML(TRACKS[0].title)}”`, "1 h ago"],
+      ["upload", `${escapeHTML((TRACKS[0] || {}).artist || "A sheikh")} published “${escapeHTML((TRACKS[0] || {}).title || "a lecture")}”`, "1 h ago"],
       ["check", `Admin approved 4 pending comments`, "3 h ago"],
       ["userPlus", `${escapeHTML(ADMIN_USERS[1].name)} registered`, "5 h ago"],
-      ["star", `“${escapeHTML(ALBUMS[0].title)}” was featured on the homepage`, "Yesterday"],
+      ["star", `“${escapeHTML((ALBUMS[0] || {}).title || "A series")}” was featured on the homepage`, "Yesterday"],
       ["flag", `A lecture was flagged for review`, "Yesterday"],
       ["download", `${escapeHTML(ss ? ss.name : "A sheikh")}'s series reached ${fmtCount(book.downloads)} book downloads`, "2 days ago"],
     ];

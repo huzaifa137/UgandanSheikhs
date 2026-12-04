@@ -314,6 +314,12 @@ const BOOKS = [
   },
 ];
 
+/* ---- Catalog layer (Step 3) -------------------------------------------------------------
+   Everything above is SAMPLE data. If js/catalog.boot.js found a real catalog (bundled in the app or
+   cached by catalog.refresh.js) it replaces the arrays above IN PLACE; otherwise the sample data stays.
+   Pages that do not load catalog.boot.js simply keep the sample data. */
+const CATALOG_REAL = typeof USCatalog !== "undefined" && USCatalog.apply({ ARTISTS, GENRES, SERIES, ALBUMS, TRACKS, BOOKS, ART, AVATAR, base: ASSET_BASE });
+
 const bookById = (id) => BOOKS.find((b) => b.id === id) || null;
 const publishedBooks = () => BOOKS.filter((b) => b.status === "Published");
 const booksOfSheikh = (sheikhId) => publishedBooks().filter((b) => b.sheikhId === sheikhId);
@@ -369,6 +375,7 @@ const lectureHasExactSync = (t) => !!(t.syncPoints && t.syncPoints.length);
 
 /* Ssenjala teaches Bidayat al-Mutafaqqih (demo data): one series, one lesson per stretch of pages. */
 (function seedBidayatSeries() {
+  if (CATALOG_REAL) return;   // real catalog already holds its own series and lectures
   const book = BOOKS[0];
   const sheikh = ARTISTS.find((a) => a.id === book.sheikhId);
   const lessons = [
@@ -492,13 +499,13 @@ const COMMENTS = Array.from({ length: 20 }, (_, i) => ({
 /* category groups the notification drawer tabs: lectures | social | system */
 const NOTIFICATIONS = [
   { id: 1, type: "follower", category: "social", text: `${COMMENT_NAMES[2]} started following you`, time: "2h ago", unread: true },
-  { id: 2, type: "release", category: "lectures", text: `${ARTISTS[0].name} published a new lecture, "${LECTURE_TITLES[0]}"`, time: "5h ago", unread: true },
+  { id: 2, type: "release", category: "lectures", text: `${(ARTISTS[0] || {}).name || "A sheikh"} published a new lecture, "${LECTURE_TITLES[0]}"`, time: "5h ago", unread: true },
   { id: 3, type: "playlist", category: "social", text: `Your collection "Understanding the Qur'an" was added to 12 libraries`, time: "1d ago", unread: true },
   { id: 4, type: "reply", category: "social", text: `${COMMENT_NAMES[1]} replied to your comment on "${LECTURE_TITLES[2]}"`, time: "1d ago", unread: false },
-  { id: 5, type: "download", category: "system", text: `"${SERIES[0].title}" finished downloading`, time: "2d ago", unread: false },
+  { id: 5, type: "download", category: "system", text: `"${(SERIES[0] || {}).title || "A series"}" finished downloading`, time: "2d ago", unread: false },
   { id: 6, type: "system", category: "system", text: "Ugandan Sheikhs: scheduled maintenance completed", time: "3d ago", unread: false },
   { id: 7, type: "follower", category: "social", text: `${COMMENT_NAMES[3]} started following you`, time: "4d ago", unread: false },
-  { id: 8, type: "release", category: "lectures", text: `${ARTISTS[1].name} published a new series, "${SERIES[1].title}"`, time: "5d ago", unread: false },
+  { id: 8, type: "release", category: "lectures", text: `${(ARTISTS[1] || ARTISTS[0] || {}).name || "A sheikh"} published a new series, "${(SERIES[1] || SERIES[0] || {}).title || "a new series"}"`, time: "5d ago", unread: false },
   { id: 9, type: "playlist", category: "lectures", text: `5 new lectures added to "Daily Reminders"`, time: "6d ago", unread: false },
   { id: 10, type: "reply", category: "social", text: `${COMMENT_NAMES[4]} replied to your comment on "${LECTURE_TITLES[5]}"`, time: "1w ago", unread: false },
 ];
@@ -526,7 +533,7 @@ const CURRENT_USER = {
 };
 
 const STATE = {
-  currentTrack: TRACKS[3],
+  currentTrack: TRACKS[3] || TRACKS[0] || null,
   isPlaying: false,
   online: true,
   queue: TRACKS.slice(4, 10),

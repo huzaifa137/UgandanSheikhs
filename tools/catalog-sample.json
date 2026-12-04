@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": 2,
+  "generatedAt": "2026-12-04T00:00:00Z",
+  "complete": false,
+  "genres": [{ "slug": "fiqh", "name": "Fiqh", "color": "#9A7418" }],
+  "artists": [
+    { "id": "ssenjala", "name": "Ssenjala", "followers": "9.4K", "listeners": "21K", "img": "img/sheikhs/ssenjala.jpg" },
+    { "id": "evil", "name": "Bad <img src=x onerror=alert(1)>", "img": "javascript:alert(1)" }
+  ],
+  "albums": [
+    { "id": "alb-1", "title": "Real Series One", "artistId": "ssenjala", "genre": "Fiqh", "trackIds": ["t-1", "t-2"] }
+  ],
+  "tracks": [
+    { "id": "t-1", "title": "Real Lecture 1", "artistId": "ssenjala", "genre": "Fiqh", "duration": 1800, "audio": "audio/t-1.opus" },
+    { "id": "t-2", "title": "Real Lecture 2", "artistId": "ssenjala", "genre": "Fiqh", "duration": 2100 }
+  ],
+  "books": []
+}

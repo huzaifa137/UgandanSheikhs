@@ -112,10 +112,26 @@
      window behind the page, (2) pick light/dark status-bar icons, and (3) remember the colour so the
      next launch starts in the same theme before the page has loaded. */
   var NATIVE_BG = { dark: "#08120F", ocean: "#061633", light: "#F5F2E9" };
+  var lastNative = null, pendingNative = null, deferNative = false;
+  /* The launch splash (index.html) must not be disturbed: every native colour / system-bar change makes
+     Android re-measure the WebView, which shifted and flickered the logo. So on the home page of the
+     Android app we hold native updates back until the splash is gone ("us-splash-done"), and we never
+     send the same theme twice (apply() runs twice at start-up). */
+  try {
+    var C0 = window.Capacitor, p0 = location.pathname;
+    deferNative = !!(C0 && C0.isNativePlatform && C0.isNativePlatform()) && /(^\/$|index\.html$)/.test(p0) &&
+      sessionStorage.getItem("us-splash") !== "1";
+  } catch (e) {}
+  function flushNative() { deferNative = false; if (pendingNative) { var t = pendingNative; pendingNative = null; nativeSync(t); } }
+  document.addEventListener("us-splash-done", flushNative);
+  if (deferNative) setTimeout(flushNative, 6000);   // safety: never hold the colour back forever
   function nativeSync(theme) {
     try {
       var C = window.Capacitor;
       if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+      if (deferNative) { pendingNative = theme; return; }
+      if (theme === lastNative) return;
+      lastNative = theme;
       var P = C.Plugins || {};
       var tb = P.ThemeBridge || (C.registerPlugin && C.registerPlugin("ThemeBridge"));
       if (tb && tb.set) tb.set({ color: NATIVE_BG[theme] || NATIVE_BG.ocean }).catch(function () {});
