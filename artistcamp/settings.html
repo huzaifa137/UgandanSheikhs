@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="css/main.css" />
 <link rel="stylesheet" href="css/theme-ocean.css" />
 <script src="js/theme.js"></script>
+<script src="js/busy.js"></script>
+<script src="js/site-config.js"></script>
 <script src="js/password-toggle.js" defer></script>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png" />
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
@@ -51,6 +53,7 @@
               <div class="field"><label>Email</label><input class="input" value="amina@ugandansheikhs.dev" /></div>
               <div class="field"><label>New password</label><input class="input" type="password" placeholder="Enter a new password" autocomplete="new-password" /></div>
               <button class="btn btn-primary" onclick="toast('Account details saved','success')">Save Changes</button>
+              <div class="settings-row" id="staff-row" hidden style="margin-top:22px;"><div><div class="label">Staff sign-in</div><div class="desc">Sheikhs, editors and admins manage the library on the Ugandan Sheikhs website.</div></div><a class="btn btn-secondary btn-sm" id="staff-link" target="_blank" rel="noopener">Open admin</a></div>
             </section>
 
             <section class="settings-section" data-section="appearance">
@@ -166,6 +169,10 @@
     document.querySelectorAll("[data-switch]").forEach(sw => {
       sw.addEventListener("click", () => { sw.classList.toggle("on"); toast(sw.classList.contains("on") ? "Setting enabled" : "Setting disabled"); });
     });
+  </script>
+  <script>
+    /* Staff sign-in: only when the owner has set the admin address in js/site-config.js (https only) */
+    (function () { var u = (window.US_SITE && US_SITE.ADMIN_URL) || ""; if (!/^https:\/\//.test(u)) return; document.getElementById("staff-link").href = u; document.getElementById("staff-row").hidden = false; })();
   </script>
 </body>
 </html>

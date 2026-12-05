@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="../css/theme-ocean.css" />
 <link rel="stylesheet" href="../css/admin.css" />
 <script src="../js/theme.js"></script>
+<script src="../js/busy.js"></script>
 <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png" />
 <link rel="apple-touch-icon" href="../img/apple-touch-icon.png" />
 </head>
@@ -150,10 +151,9 @@
     /* ---- Publish catalog (server mode; super admin / editor) ---- */
     if (window.US_ADMIN_API && ["super_admin", "editor"].includes(AdminAuth.role())) {
       const eb = $("export-btn"); eb.hidden = false; eb.innerHTML = ICONS.download + "<span>Publish catalog</span>";
+      eb.setAttribute("data-busy", "Publishing…");
       eb.addEventListener("click", async () => {
-        eb.disabled = true;
         try { toast(await AdminSync.exportCatalog(), "success"); } catch (e) { toast(e.message, "warning"); }
-        eb.disabled = false;
       });
     }
 

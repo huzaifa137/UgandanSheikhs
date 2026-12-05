@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="css/main.css" />
     <link rel="stylesheet" href="css/theme-ocean.css" />
     <script src="js/theme.js"></script>
+<script src="js/busy.js"></script>
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png" />
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
 </head>
@@ -16,17 +17,16 @@
 <body>
     <!-- Launch splash (Android app only, once per app start). Colour + logo follow the saved theme. -->
     <style id="us-splash-css">
-        /* Fixed-size, animation-free logo: nothing scales or moves, so nothing can shimmer or shake.
-           The logo only fades in AFTER the window has finished resizing (Android applies system-bar
-           insets a moment after start) and the image is fully decoded. */
-        #us-splash{position:fixed;top:0;left:0;width:100%;height:100%;z-index:2147483647;display:none;align-items:center;justify-content:center;background:var(--bg-base,#061633);contain:layout paint;transition:opacity .35s ease;}
+        /* The logo simply APPEARS (no scaling, no fade-in, no movement) as soon as the image is decoded and the window has
+           stopped resizing (Android applies the system-bar insets a moment after start; capped at 0.5 s). Only the cover fades out. */
+        #us-splash{position:fixed;top:0;left:0;width:100%;height:100%;z-index:2147483647;display:none;align-items:center;justify-content:center;background:var(--bg-base,#061633);contain:layout paint;}
         #us-splash.on{display:flex;}
-        #us-splash.hide{opacity:0;pointer-events:none;}
-        #us-splash img{display:block;width:160px;height:160px;opacity:0;transition:opacity .3s ease;transform:translateZ(0);backface-visibility:hidden;}
+        #us-splash.hide{opacity:0;pointer-events:none;transition:opacity .28s ease;}
+        #us-splash img{display:block;width:160px;height:160px;opacity:0;transform:translateZ(0);backface-visibility:hidden;}
         #us-splash img.ready{opacity:1;}
         /* page underneath is not painted while the splash covers it (less work = no jank) */
         html.us-splashing .app-shell,html.us-splashing .player,html.us-splashing .mini-player,html.us-splashing .mobile-nav{visibility:hidden;}
-        @media (prefers-reduced-motion:reduce){#us-splash,#us-splash img{transition:none;}}
+        @media (prefers-reduced-motion:reduce){#us-splash.hide{transition:none;}}
     </style>
     <div id="us-splash" aria-hidden="true"><img alt="" width="160" height="160" decoding="sync" /></div>
     <script>
@@ -46,38 +46,40 @@
             root.classList.add("us-splashing");
             el.className = "on";                       // plain theme colour first (matches the native splash)
 
-            var start = Date.now(), lastResize = Date.now(), shownAt = 0, loaded = false, finished = false;
+            var start = Date.now(), lastResize = start, imgReady = false, shownAt = 0, loaded = false, fontsReady = false, finished = false;
             window.addEventListener("resize", function () { lastResize = Date.now(); });
 
+            /* 1) start loading the logo NOW (it is a local file), show it the moment it is decoded and the window is steady */
             function showLogo() {
-                if (finished || shownAt) return;
-                if (Date.now() - lastResize < 200) { setTimeout(showLogo, 60); return; }   // wait until the window stops resizing
-                var im = new Image();
-                im.onload = im.onerror = function () {
-                    var go = function () { img.src = SRC; img.className = "ready"; shownAt = Date.now(); tryHide(); };
-                    if (im.decode) im.decode().then(go, go); else go();
-                };
-                im.src = SRC;
+                if (finished || shownAt || !imgReady) return;
+                if (Date.now() - lastResize < 90 && Date.now() - start < 500) { setTimeout(showLogo, 30); return; }
+                var go = function () { if (shownAt) return; img.className = "ready"; shownAt = Date.now(); tryHide(); };
+                if (img.decode) img.decode().then(go, go); else go();
             }
-            setTimeout(showLogo, 250);
+            img.onload = img.onerror = function () { imgReady = true; showLogo(); };
+            img.src = SRC;
 
+            /* 2) leave only when: logo has been visible 0.8 s, page + fonts are ready (no late text swap behind the fade) */
             function tryHide() {
-                if (finished || !loaded || !shownAt) return;
-                var wait = Math.max(0, 900 - (Date.now() - shownAt));
-                setTimeout(finish, wait);
+                if (finished || !loaded || !fontsReady || !shownAt) return;
+                setTimeout(finish, Math.max(0, 800 - (Date.now() - shownAt)));
             }
             function finish() {
                 if (finished) return; finished = true;
                 root.classList.remove("us-splashing");              // let the page paint underneath, then fade the cover away
                 requestAnimationFrame(function () { requestAnimationFrame(function () {
                     el.className = "on hide";
-                    announce();                                      // now the native colour / system-bar sync may run
-                    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 450);
+                    setTimeout(function () {
+                        if (el.parentNode) el.parentNode.removeChild(el);
+                        announce();                                  // native colour / system-bar sync only AFTER the fade, so nothing resizes during it
+                    }, 320);
                 }); });
             }
             window.addEventListener("load", function () { loaded = true; tryHide(); });
             if (document.readyState === "complete") { loaded = true; }
-            setTimeout(function () { loaded = true; if (!shownAt) shownAt = Date.now() - 900; finish(); }, 5000);   // safety net
+            try { (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { fontsReady = true; tryHide(); }); } catch (e) { fontsReady = true; }
+            setTimeout(function () { fontsReady = true; tryHide(); }, 1200);
+            setTimeout(function () { loaded = fontsReady = true; if (!shownAt) shownAt = Date.now() - 800; finish(); }, 5000);   // safety net
         })();
     </script>
     <div class="app-shell">
