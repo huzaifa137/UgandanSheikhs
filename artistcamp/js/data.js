@@ -314,12 +314,6 @@ const BOOKS = [
   },
 ];
 
-/* ---- Catalog layer (Step 3) -------------------------------------------------------------
-   Everything above is SAMPLE data. If js/catalog.boot.js found a real catalog (bundled in the app or
-   cached by catalog.refresh.js) it replaces the arrays above IN PLACE; otherwise the sample data stays.
-   Pages that do not load catalog.boot.js simply keep the sample data. */
-const CATALOG_REAL = typeof USCatalog !== "undefined" && USCatalog.apply({ ARTISTS, GENRES, SERIES, ALBUMS, TRACKS, BOOKS, ART, AVATAR, base: ASSET_BASE });
-
 const bookById = (id) => BOOKS.find((b) => b.id === id) || null;
 const publishedBooks = () => BOOKS.filter((b) => b.status === "Published");
 const booksOfSheikh = (sheikhId) => publishedBooks().filter((b) => b.sheikhId === sheikhId);
@@ -375,7 +369,6 @@ const lectureHasExactSync = (t) => !!(t.syncPoints && t.syncPoints.length);
 
 /* Ssenjala teaches Bidayat al-Mutafaqqih (demo data): one series, one lesson per stretch of pages. */
 (function seedBidayatSeries() {
-  if (CATALOG_REAL) return;   // real catalog already holds its own series and lectures
   const book = BOOKS[0];
   const sheikh = ARTISTS.find((a) => a.id === book.sheikhId);
   const lessons = [
@@ -499,13 +492,13 @@ const COMMENTS = Array.from({ length: 20 }, (_, i) => ({
 /* category groups the notification drawer tabs: lectures | social | system */
 const NOTIFICATIONS = [
   { id: 1, type: "follower", category: "social", text: `${COMMENT_NAMES[2]} started following you`, time: "2h ago", unread: true },
-  { id: 2, type: "release", category: "lectures", text: `${(ARTISTS[0] || {}).name || "A sheikh"} published a new lecture, "${LECTURE_TITLES[0]}"`, time: "5h ago", unread: true },
+  { id: 2, type: "release", category: "lectures", text: `${ARTISTS[0].name} published a new lecture, "${LECTURE_TITLES[0]}"`, time: "5h ago", unread: true },
   { id: 3, type: "playlist", category: "social", text: `Your collection "Understanding the Qur'an" was added to 12 libraries`, time: "1d ago", unread: true },
   { id: 4, type: "reply", category: "social", text: `${COMMENT_NAMES[1]} replied to your comment on "${LECTURE_TITLES[2]}"`, time: "1d ago", unread: false },
-  { id: 5, type: "download", category: "system", text: `"${(SERIES[0] || {}).title || "A series"}" finished downloading`, time: "2d ago", unread: false },
+  { id: 5, type: "download", category: "system", text: `"${SERIES[0].title}" finished downloading`, time: "2d ago", unread: false },
   { id: 6, type: "system", category: "system", text: "Ugandan Sheikhs: scheduled maintenance completed", time: "3d ago", unread: false },
   { id: 7, type: "follower", category: "social", text: `${COMMENT_NAMES[3]} started following you`, time: "4d ago", unread: false },
-  { id: 8, type: "release", category: "lectures", text: `${(ARTISTS[1] || ARTISTS[0] || {}).name || "A sheikh"} published a new series, "${(SERIES[1] || SERIES[0] || {}).title || "a new series"}"`, time: "5d ago", unread: false },
+  { id: 8, type: "release", category: "lectures", text: `${ARTISTS[1].name} published a new series, "${SERIES[1].title}"`, time: "5d ago", unread: false },
   { id: 9, type: "playlist", category: "lectures", text: `5 new lectures added to "Daily Reminders"`, time: "6d ago", unread: false },
   { id: 10, type: "reply", category: "social", text: `${COMMENT_NAMES[4]} replied to your comment on "${LECTURE_TITLES[5]}"`, time: "1w ago", unread: false },
 ];
@@ -533,7 +526,7 @@ const CURRENT_USER = {
 };
 
 const STATE = {
-  currentTrack: TRACKS[3] || TRACKS[0] || null,
+  currentTrack: TRACKS[3],
   isPlaying: false,
   online: true,
   queue: TRACKS.slice(4, 10),
@@ -562,9 +555,9 @@ const BookAdminStore = {
   save() { try { localStorage.setItem(BOOK_ADMIN_KEY, JSON.stringify(this._o)); return true; } catch { return false; } },
   reset() { this._o = { links: {}, seriesBooks: {}, books: {} }; try { localStorage.removeItem(BOOK_ADMIN_KEY); } catch {} },
 };
-function applyBookAdminOverrides(withBookPatches) {
+(function applyBookAdminOverrides() {
   const o = BookAdminStore.get();
-  if (withBookPatches) Object.entries(o.books).forEach(([id, patch]) => { const b = bookById(id); if (b) Object.assign(b, patch); });
+  Object.entries(o.books).forEach(([id, patch]) => { const b = bookById(id); if (b) Object.assign(b, patch); });
   Object.entries(o.seriesBooks).forEach(([sid, ids]) => { const a = ALBUMS.find((x) => x.id === sid); if (a) a.bookIds = ids.filter((id) => bookById(id)); });
   Object.entries(o.links).forEach(([tid, link]) => {
     const t = TRACKS.find((x) => x.id === tid);
@@ -574,8 +567,7 @@ function applyBookAdminOverrides(withBookPatches) {
     if (link.sync && link.sync.length) t.syncPoints = link.sync; else delete t.syncPoints;
   });
   BOOKS.forEach((b) => { b.seriesIds = ALBUMS.filter((a) => (a.bookIds || []).includes(b.id)).map((a) => a.id); });
-}
-applyBookAdminOverrides(true);
+})();
 
 /* =====================================================================
    Admin overrides (AdminDB)
@@ -600,7 +592,6 @@ const ADMIN_DEFAULTS = () => ({
   mod: { banned: [], warnings: [], decisions: [], reports: {} },                  // moderation centre
   staff: null,                                                                    // staff accounts (seeded on first use)
   schedules: [],                                                                  // scheduled e-mail summaries
-  cache: { track: {}, members: {}, book: {}, seriesBooks: {} },                    // server mode: last known lectures, books and series lists
   featured: null,                                                                 // curated homepage lists (admin/featured.html)
 });
 const AdminDB = {
@@ -610,7 +601,7 @@ const AdminDB = {
       let o = null;
       try { o = JSON.parse(localStorage.getItem(ADMIN_DB_KEY) || "null"); } catch { o = null; }
       const d = ADMIN_DEFAULTS();
-      this._o = { ...d, ...(o || {}), ent: { ...d.ent, ...((o && o.ent) || {}) }, created: { ...d.created, ...((o && o.created) || {}) }, mod: { ...d.mod, ...((o && o.mod) || {}) }, cache: { ...d.cache, ...((o && o.cache) || {}) } };
+      this._o = { ...d, ...(o || {}), ent: { ...d.ent, ...((o && o.ent) || {}) }, created: { ...d.created, ...((o && o.created) || {}) }, mod: { ...d.mod, ...((o && o.mod) || {}) } };
     }
     return this._o;
   },
@@ -631,23 +622,6 @@ const AdminDB = {
   db.created.book.forEach((b) => { if (!BOOKS.some((x) => x.id === b.id)) BOOKS.push(b); });
   (db.created.genre || []).forEach((g) => { if (!GENRES.some((x) => x.id === g.id)) GENRES.push(g); });
 
-  // 1b. server mode: the last copy of the lectures the server sent (local edits below still win)
-  Object.values(db.cache.track).forEach((c) => {
-    const { deleted, ...fields } = c;
-    const t = TRACKS.find((x) => x.id === c.id);
-    if (t) Object.assign(t, fields);
-    else TRACKS.push({ plays: 0, downloads: 0, likes: 0, explicit: false, downloadable: true, duration: 0, genre: "", description: "", artist: "", album: "", art: ART(`lecture-${c.id}`, 500, 500), ...fields });
-  });
-
-  Object.values(db.cache.book).forEach((c) => {
-    const { deleted, ...fields } = c;
-    const b = BOOKS.find((x) => x.id === c.id);
-    if (b) Object.assign(b, fields);
-    else BOOKS.push({ pages: 0, pageOffset: 0, fileSize: 0, file: "", chapters: [], seriesIds: [], downloadable: true, readers: 0, downloads: 0, cover: ART(`book-${c.id}`, 400, 560), ...fields });
-  });
-  Object.entries(db.cache.seriesBooks).forEach(([sid, ids]) => { const a = ALBUMS.find((x) => x.id === sid); if (a) a.bookIds = ids.slice(); });
-  Object.values(db.cache.track).forEach((c) => { const t = TRACKS.find((x) => x.id === c.id); if (t) { if (t.bookRef === null) delete t.bookRef; if (t.syncPoints === null) delete t.syncPoints; } });
-
   // 2. field patches
   Object.entries(db.ent).forEach(([kind, map]) => {
     Object.entries(map).forEach(([id, patch]) => { const row = (COLL[kind] || []).find((x) => x.id === id); if (row) Object.assign(row, patch); });
@@ -661,8 +635,6 @@ const AdminDB = {
     if (L.transcript) t.hasTranscript = true;
   });
   ALBUMS.forEach((a) => {
-    const known = db.cache.members[a.id];
-    if (known) { a.tracks = known.map((id) => TRACKS.find((t) => t.id === id)).filter(Boolean); a.tracks.forEach((t) => { t.album = a.title; }); }
     // new lectures join the series named on them
     a.tracks = a.tracks.filter((t) => !t.seriesId || t.seriesId === a.id);   // moved to another series (or to none)
     TRACKS.forEach((t) => { if (t.seriesId === a.id && !a.tracks.some((x) => x.id === t.id)) a.tracks.push(t); });
@@ -670,13 +642,10 @@ const AdminDB = {
     if (a.tracks.some((t) => ord(t) !== null)) a.tracks = a.tracks.map((t, i) => [t, ord(t) !== null ? ord(t) : i + 1]).sort((x, y) => x[1] - y[1]).map((p) => p[0]);
   });
 
-  // links made in this browser, again: some of their books, series or lectures only exist from this point on
-  applyBookAdminOverrides(false);
-
   // 4. flags every row carries for the admin tables
   Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r.status = r.status || (kind === "comment" ? "Approved" : kind === "user" ? "Active" : "Published"); }));
   const trashed = new Set(db.trash.map((x) => `${x.kind}:${x.id}`));
-  Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r._del = trashed.has(`${kind}:${r.id}`) || !!(((db.cache[kind] || {})[r.id]) || {}).deleted; }));
+  Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r._del = trashed.has(`${kind}:${r.id}`); }));
 
   // 5. listener pages only see live content
   if (!IS_ADMIN_PAGE) {

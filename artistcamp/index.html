@@ -15,73 +15,6 @@
 </head>
 
 <body>
-    <!-- Launch splash (Android app only, once per app start). Colour + logo follow the saved theme. -->
-    <style id="us-splash-css">
-        /* The logo simply APPEARS (no scaling, no fade-in, no movement) as soon as the image is decoded and the window has
-           stopped resizing (Android applies the system-bar insets a moment after start; capped at 0.5 s). Only the cover fades out. */
-        #us-splash{position:fixed;top:0;left:0;width:100%;height:100%;z-index:2147483647;display:none;align-items:center;justify-content:center;background:var(--bg-base,#061633);contain:layout paint;}
-        #us-splash.on{display:flex;}
-        #us-splash.hide{opacity:0;pointer-events:none;transition:opacity .28s ease;}
-        #us-splash img{display:block;width:160px;height:160px;opacity:0;transform:translateZ(0);backface-visibility:hidden;}
-        #us-splash img.ready{opacity:1;}
-        /* page underneath is not painted while the splash covers it (less work = no jank) */
-        html.us-splashing .app-shell,html.us-splashing .player,html.us-splashing .mini-player,html.us-splashing .mobile-nav{visibility:hidden;}
-        @media (prefers-reduced-motion:reduce){#us-splash.hide{transition:none;}}
-    </style>
-    <div id="us-splash" aria-hidden="true"><img alt="" width="160" height="160" decoding="sync" /></div>
-    <script>
-        (function () {
-            var el = document.getElementById("us-splash");
-            var root = document.documentElement;
-            var C = window.Capacitor;
-            var isApp = !!(C && C.isNativePlatform && C.isNativePlatform());
-            var seen = false;
-            try { seen = sessionStorage.getItem("us-splash") === "1"; } catch (e) {}
-            function announce() { try { document.dispatchEvent(new Event("us-splash-done")); } catch (e) {} }
-            if (!isApp || seen) { el.parentNode.removeChild(el); announce(); return; }
-            try { sessionStorage.setItem("us-splash", "1"); } catch (e) {}
-            var theme = root.getAttribute("data-theme") || "ocean";
-            var img = el.querySelector("img");
-            var SRC = theme === "ocean" ? "img/logo-mark-blue.png" : "img/logo-mark-green.png";
-            root.classList.add("us-splashing");
-            el.className = "on";                       // plain theme colour first (matches the native splash)
-
-            var start = Date.now(), lastResize = start, imgReady = false, shownAt = 0, loaded = false, fontsReady = false, finished = false;
-            window.addEventListener("resize", function () { lastResize = Date.now(); });
-
-            /* 1) start loading the logo NOW (it is a local file), show it the moment it is decoded and the window is steady */
-            function showLogo() {
-                if (finished || shownAt || !imgReady) return;
-                if (Date.now() - lastResize < 90 && Date.now() - start < 500) { setTimeout(showLogo, 30); return; }
-                var go = function () { if (shownAt) return; img.className = "ready"; shownAt = Date.now(); tryHide(); };
-                if (img.decode) img.decode().then(go, go); else go();
-            }
-            img.onload = img.onerror = function () { imgReady = true; showLogo(); };
-            img.src = SRC;
-
-            /* 2) leave only when: logo has been visible 0.8 s, page + fonts are ready (no late text swap behind the fade) */
-            function tryHide() {
-                if (finished || !loaded || !fontsReady || !shownAt) return;
-                setTimeout(finish, Math.max(0, 800 - (Date.now() - shownAt)));
-            }
-            function finish() {
-                if (finished) return; finished = true;
-                root.classList.remove("us-splashing");              // let the page paint underneath, then fade the cover away
-                requestAnimationFrame(function () { requestAnimationFrame(function () {
-                    el.className = "on hide";
-                    setTimeout(function () {
-                        if (el.parentNode) el.parentNode.removeChild(el);
-                        announce();                                  // native colour / system-bar sync only AFTER the fade, so nothing resizes during it
-                    }, 320);
-                }); });
-            }
-            window.addEventListener("load", function () { loaded = true; tryHide(); });
-            if (document.readyState === "complete") { loaded = true; }
-            try { (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { fontsReady = true; tryHide(); }); } catch (e) { fontsReady = true; }
-            setTimeout(function () { fontsReady = true; tryHide(); }, 1200);
-            setTimeout(function () { loaded = fontsReady = true; if (!shownAt) shownAt = Date.now() - 800; finish(); }, 5000);   // safety net
-        })();
-    </script>
     <div class="app-shell">
         <aside class="sidebar" id="shell-sidebar"></aside>
         <div class="main">
@@ -200,10 +133,7 @@
     <nav class="mobile-nav" id="shell-mobilenav"></nav>
     <div id="shell-overlays"></div>
 
-    <script src="js/catalog.bundle.js"></script>
-    <script src="js/catalog.boot.js"></script>
     <script src="js/data.js"></script>
-    <script src="js/catalog.refresh.js" defer></script>
     <script src="js/icons.js"></script>
     <script src="js/shell.js"></script>
     <script src="js/app.js"></script>

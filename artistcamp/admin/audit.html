@@ -29,10 +29,7 @@
     </div>
   </div>
 
-  <script src="../js/catalog.bundle.js"></script>
-  <script src="../js/catalog.boot.js"></script>
   <script src="../js/data.js"></script>
-  <script src="../js/catalog.refresh.js" defer></script>
   <script src="../js/icons.js"></script>
   <script src="../js/shell.js"></script>
   <script src="../js/app.js"></script>
@@ -66,8 +63,6 @@
       ],
       actions: [{ id: "undo", icon: "repeat", title: "Undo this delete", show: canUndo, run: async (r) => { if (Admin.restore(r.undo.tid)) { toast(`“${r.label}” restored`, "success"); table.refresh(); } } }],
     });
-
-    if (AdminSync.on) Audit.load().then((ok) => { if (ok) table.refresh(); else toast("Can't load the log from the server. Showing this browser's entries only.", "warning"); });
 
   </script>
 </body>

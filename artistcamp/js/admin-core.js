@@ -55,78 +55,14 @@
     roles: ["super_admin"], audit: ["super_admin"], trash: ["super_admin", "editor"], settings: ["super_admin"],
   };
   const SESSION_KEY = "us_admin_session";
-  /* Server mode: when this admin is served by the Laravel project, `php artisan admin:ui` puts
-     `window.US_ADMIN_API = "/api/admin"` in front of this file. Then sign-in is REAL (server session) and the
-     account comes from the server. Without it nobody can sign in: there are no demo accounts any more (Step 4c-3c). */
-  const API = typeof window !== "undefined" && window.US_ADMIN_API ? String(window.US_ADMIN_API).replace(/\/$/, "") : null;
-  const SERVER_USER_KEY = "us_admin_server_user";
-  const readServerUser = () => { try { return JSON.parse(localStorage.getItem(SERVER_USER_KEY) || "null"); } catch { return null; } };
-  const xsrf = () => { const m = (typeof document !== "undefined" && document.cookie || "").match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; };
-  function api(method, path, body) {
-    const opt = { method, credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } };
-    if (method !== "GET") { opt.headers["Content-Type"] = "application/json"; opt.headers["X-XSRF-TOKEN"] = xsrf(); if (body) opt.body = JSON.stringify(body); }
-    return fetch(API + path, opt);
-  }
-  /* Settings cache (server mode): the server's copy, kept in localStorage so every page can read it synchronously and offline. */
-  const SETTINGS_KEY = "us_admin_settings_srv";
-  const readSrvSettings = () => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch { return null; } };
-  /* Audit log on the server (Step 4c-3b). Audit.log still writes the local list (so the screen is instant) and ALSO queues the entry here;
-     the server stamps WHO from the session, so a queued entry is only sent while the SAME person is signed in (otherwise it waits, never
-     goes out under someone else's name). A retried entry cannot be stored twice (the server de-duplicates on the entry id). */
-  const AUDIT_Q = "us_admin_audit_pending";
-  const AuditApi = {
-    srv: null,
-    _q() { try { return JSON.parse(localStorage.getItem(AUDIT_Q) || "[]"); } catch { return []; } },
-    _save(q) { try { localStorage.setItem(AUDIT_Q, JSON.stringify(q)); } catch {} },
-    pending() { return this._q().length; },
-    push(entry, uid) {
-      if (!API || !uid) return;
-      const { undo, ...e } = entry; const q = this._q(); q.push({ e, uid });
-      if (q.length > 300) q.splice(0, q.length - 300);
-      this._save(q); this.flush();
-    },
-    async flush() {
-      if (!API || this._busy) return; this._busy = true;
-      try {
-        const me = readServerUser(); if (!me) return;
-        for (;;) {
-          const mine = this._q().filter((x) => x.uid === me.id).slice(0, 50); if (!mine.length) break;
-          let r; try { r = await api("POST", "/audit", { entries: mine.map((x) => x.e) }); } catch { return; }
-          if (r.status === 401 || r.status === 419 || r.status === 429 || r.status >= 500) return;       // kept, sent later
-          const gone = new Set(mine.map((x) => x.e.id)); this._save(this._q().filter((x) => !gone.has(x.e.id)));    // ok, or refused (bad entry): finished
-        }
-      } finally { this._busy = false; }
-    },
-    /* super admin: the server's log (newest first). Resolves true when loaded. */
-    async load() {
-      if (!API) return false; await this.flush();
-      let r; try { r = await api("GET", "/audit"); } catch { return false; }
-      if (!r.ok) return false;
-      let j = {}; try { j = (await r.json()) || {}; } catch {}
-      this.srv = Array.isArray(j.audit) ? j.audit : []; return true;
-    },
-  };
-  /* Staff accounts on the server (super admin only; the server checks every request). Each call resolves { ok, data, message }. */
-  const StaffApi = {
-    list: null,
-    async _do(method, path, body) {
-      let r; try { r = await api(method, path, body); } catch { return { ok: false, message: "Can't reach the server." }; }
-      if (r.status === 401) { try { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); } catch {} return { ok: false, message: "Session expired." }; }
-      let j = {}; try { j = (await r.json()) || {}; } catch {}
-      if (r.ok) return { ok: true, data: j };
-      return { ok: false, message: j.message || (j.errors && Object.values(j.errors)[0] && Object.values(j.errors)[0][0]) || `The server did not accept that (${r.status}).` };
-    },
-    async load() { const r = await this._do("GET", "/staff"); if (r.ok) this.list = r.data.staff || []; return r; },
-    async create(o) { const r = await this._do("POST", "/staff", o); if (r.ok) { const { tempPassword, ...row } = r.data; this.list = [...(this.list || []), row]; } return r; },
-    async update(id, o) { const r = await this._do("PATCH", "/staff/" + encodeURIComponent(id), o); if (r.ok) this.list = (this.list || []).map((x) => (x.id === id ? r.data : x)); return r; },
-    async remove(id) { const r = await this._do("DELETE", "/staff/" + encodeURIComponent(id)); if (r.ok) this.list = (this.list || []).filter((x) => x.id !== id); return r; },
-    resetPassword(id) { return this._do("POST", "/staff/" + encodeURIComponent(id) + "/password"); },
-    changePassword(current, password) { return this._do("POST", "/password", { current, password }); },
-  };
-  function staffList() {
-    if (API) { if (StaffApi.list) return StaffApi.list; const u = readServerUser(); return u ? [u] : []; }
-    return [];      // no server = no accounts (the demo accounts were removed in Step 4c-3c)
-  }
+  const seedStaff = () => [
+    { id: "stf-1", name: "Amina Nakato", email: "amina@ugandansheikhs.dev", role: "super_admin", status: "Active", created: "2026-01-12T08:00:00Z" },
+    { id: "stf-2", name: "Yusuf Kato", email: "yusuf@ugandansheikhs.dev", role: "editor", status: "Active", created: "2026-02-03T08:00:00Z" },
+    { id: "stf-3", name: "Mariam Nabirye", email: "mariam@ugandansheikhs.dev", role: "moderator", status: "Active", created: "2026-03-18T08:00:00Z" },
+    { id: "stf-4", name: ARTISTS[0].name, email: "hamza@ugandansheikhs.dev", role: "sheikh", sheikhId: ARTISTS[0].id, status: "Active", created: "2026-04-02T08:00:00Z" },
+    { id: "stf-5", name: ARTISTS[5].name, email: "swiddiq@ugandansheikhs.dev", role: "sheikh", sheikhId: ARTISTS[5].id, status: "Active", created: "2026-04-09T08:00:00Z" },
+  ];
+  function staffList() { const d = db(); if (!d.staff) { d.staff = seedStaff(); save(); } return d.staff; }
   function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
   function writeSession(s) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch {} }
 
@@ -143,26 +79,7 @@
       Audit.log({ action: "Signed in", kind: "session", id: m.id, label: m.name, detail: ROLES[m.role].label, silentIfNoSession: true, who: m });
       return true;
     },
-    /* real sign-in against Laravel (server mode only); resolves with the account, rejects with a message to show */
-    async serverLogin(email, password) {
-      if (!API) throw new Error("Server sign-in is not available here.");
-      const down = "Can't reach the server. Check that it is running and try again.";
-      try { await api("GET", "/me"); } catch { throw new Error(down); }      // also gives us the CSRF cookie
-      let r; try { r = await api("POST", "/login", { email, password }); } catch { throw new Error(down); }
-      if (r.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
-      if (r.status === 419) throw new Error("This page expired. Reload it and try again.");
-      if (r.status === 422) throw new Error("Wrong email or password.");
-      if (!r.ok) throw new Error(`Sign-in failed (${r.status}).`);
-      const u = await r.json();
-      try { localStorage.setItem(SERVER_USER_KEY, JSON.stringify(u)); } catch {}
-      { const d = db(); if (d.staff || d.settings) { delete d.staff; delete d.settings; save(); } }      // old prototype accounts/settings from this browser: unused now
-      if (!this.login(u.id)) throw new Error("That account is disabled.");
-      return u;
-    },
-    logout(reason) {
-      const m = this.me(); if (m) Audit.log({ action: reason || "Signed out", kind: "session", id: m.id, label: m.name }); try { localStorage.removeItem(SESSION_KEY); } catch {}
-      if (API) { try { localStorage.removeItem(SERVER_USER_KEY); } catch {} try { api("POST", "/logout").catch(() => {}); } catch {} }      // the "Signed out" entry above already started the audit push (same order); if the server ends the session first, the entries wait and are sent at the next sign-in by this person
-    },
+    logout(reason) { const m = this.me(); if (m) Audit.log({ action: reason || "Signed out", kind: "session", id: m.id, label: m.name }); try { localStorage.removeItem(SESSION_KEY); } catch {} },
     can(perm) { const r = this.role(); if (!r) return false; const p = PERMS[r]; return p.includes("*") || p.includes(perm); },
     canPage(id) { const r = this.role(); return !!r && (!PAGE_ACCESS[id] || PAGE_ACCESS[id].includes(r)); },
     sheikhScope() { const m = this.me(); return m && m.role === "sheikh" ? m.sheikhId : null; },
@@ -215,34 +132,11 @@
     TEMPLATES: EMAIL_TEMPLATES,
     defaults: SETTING_DEFAULTS,
     get() {
-      const d = SETTING_DEFAULTS(), s = (API ? readSrvSettings() : db().settings) || {};      // server mode: the server's copy, never this browser's old demo values
+      const d = SETTING_DEFAULTS(), s = db().settings || {};
       Object.keys(d).forEach((k) => { d[k] = { ...d[k], ...(s[k] || {}) }; });
       return d;
     },
-    /* server mode: sent to the server (resolves true/false); the settings page uses this so it only says "saved" when it was */
-    async save(section, patch) {
-      if (!API) { this.set(section, patch); return true; }
-      let r; try { r = await api("PUT", "/settings/" + encodeURIComponent(section), patch); } catch { Sync._say("Can't reach the server. Nothing was saved."); return false; }
-      if (r.status === 401) { try { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); } catch {} return false; }
-      let j = {}; try { j = (await r.json()) || {}; } catch {}
-      if (!r.ok) { Sync._say(j.message || (j.errors && Object.values(j.errors)[0] && Object.values(j.errors)[0][0]) || `The server did not accept that (${r.status}).`); return false; }
-      const cur = readSrvSettings() || {}; cur[section] = j[section]; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cur)); } catch {}
-      return true;
-    },
-    /* server mode: fetch the server's settings into the cache. Fires "us-admin-settings" when they differ from what this browser had. */
-    async load() {
-      if (!API) return false;
-      let r; try { r = await api("GET", "/settings"); } catch { return false; }
-      if (r.status === 401) { try { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); } catch {} return false; }
-      if (!r.ok) return false;
-      let j = {}; try { j = (await r.json()) || {}; } catch {}
-      const next = JSON.stringify(j.settings || {}); let was = null; try { was = localStorage.getItem(SETTINGS_KEY); } catch {}
-      try { localStorage.setItem(SETTINGS_KEY, next); } catch {}
-      if (was !== next) { try { document.dispatchEvent(new CustomEvent("us-admin-settings")); } catch {} }
-      return true;
-    },
     set(section, patch) {
-      if (API) { this.save(section, patch); return; }
       const d = db(); d.settings = d.settings || {};
       d.settings[section] = { ...(d.settings[section] || {}), ...patch };
       save();
@@ -263,15 +157,9 @@
       d.audit.unshift(entry);
       if (d.audit.length > 800) d.audit.length = 800;
       save();
-      if (API && who && who.id) AuditApi.push(entry, who.id);       // System entries (no person) are not sent: the server would stamp the wrong name
       return entry;
     },
-    /* server mode: the server's log once loaded (with the undo links of this browser's own entries); otherwise this browser's list */
-    list() {
-      if (API && AuditApi.srv) { const u = {}; db().audit.forEach((a) => { if (a.undo) u[a.id] = a.undo; }); return AuditApi.srv.map((a) => (u[a.id] ? { ...a, undo: u[a.id] } : a)); }
-      return db().audit;
-    },
-    load() { return AuditApi.load(); },
+    list() { return db().audit; },
   };
 
   /* ---------------------------------------------------------------
@@ -280,201 +168,6 @@
   const COLL = () => ({ artist: ARTISTS, album: ALBUMS, track: TRACKS, user: ADMIN_USERS, comment: COMMENTS, book: BOOKS, genre: GENRES });
   const KIND_LABEL = { artist: "Sheikh", album: "Series", track: "Lecture", user: "User", comment: "Comment", book: "Book", genre: "Topic" };
   const rowLabel = (kind, r) => (!r ? "" : kind === "artist" || kind === "user" || kind === "genre" ? r.name : kind === "comment" ? `${r.user}: ${String(r.body).slice(0, 40)}…` : r.title);
-
-
-  /* ---------------------------------------------------------------
-     Server sync (Step 4c-2b) — server mode only (window.US_ADMIN_API).
-     Every Admin.patch/create/remove/restore on a synced kind is pushed to /api/admin/<kind>/<id>; the server re-checks role + scope.
-     A failed push because the server is unreachable is queued (localStorage) and retried; a refused one (403/409/422) is dropped,
-     the person is told why, and the list is pulled again so the screen shows what the server really has.
-     Synced kinds so far: artist (sheikhs), book, track (lectures), album (series). Which lectures sit in a series, and their order, is sent ONE
-     lecture at a time (Admin.placeLecture / unplaceLecture), never as a whole list; the same for a series' books (setSeriesBooks) and a
-     lecture's pages in a book (linkLecture). PDFs and uploaded images stay on the device until Step 5. Topics (genre) too: a rename is one request, the server rewrites the text on sheikhs, series, lectures and books.
-     --------------------------------------------------------------- */
-  const SYNC = {
-    artist: { path: "sheikhs", pics: ["img", "cover"], fields: ["name", "bio", "city", "country", "status", "verified", "followers", "listeners", "genre", "img", "cover"] },
-    // order matters: pull() goes top to bottom (books before lectures that point at them, lectures before the series that list them)
-    book: { path: "books", pics: ["cover", "file"], fields: ["title", "titleAr", "subtitle", "subtitleAr", "author", "authorAr", "publisher", "edition", "language", "dir", "topic", "level", "format", "pages", "pageOffset", "fileSize", "file", "cover", "scanned", "sheikhId", "downloadable", "status", "featured", "added", "description", "chapters"] },
-    track: { path: "lectures", pics: ["art"], fields: ["title", "artistId", "genre", "year", "duration", "description", "downloadable", "explicit", "art", "status"] },
-    album: { path: "series", pics: ["art"], fields: ["title", "artistId", "type", "genre", "year", "art", "description", "label", "copyright", "status"] },
-    // topics: last on purpose. Items keep the topic as TEXT; a rename is ONE request and the server rewrites that text in one transaction. The address (id) never changes.
-    genre: { path: "topics", pics: [], fields: ["name", "color"] },
-  };
-  const QUEUE_KEY = "us_admin_pending";
-  const LOCAL_ONLY = /^(data:|idb:|blob:)/i;      // values that only mean something on this device
-  const Sync = {
-    on: !!API, tables: [],
-    kinds() { return Object.keys(SYNC); },
-    synced(kind) { return !!API && !!SYNC[kind]; },
-    _q() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); } catch { return []; } },
-    _saveQ(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch {} },
-    pending() { return this._q().length; },
-    _body(kind, o, id) {
-      const b = {}; SYNC[kind].fields.forEach((k) => { if (o && o[k] !== undefined) b[k] = o[k]; });
-      if (kind === "track" && b.status === "Scheduled") { const L = db().lectures[id] || {}; if (L.publishAt) b.publishAt = L.publishAt; }      // the date lives in the editor extras
-      if (kind === "book") { if (LOCAL_ONLY.test(b.file || "")) { delete b.pages; delete b.fileSize; } if (o && o.slug) b.slug = o.slug; }      // a PDF that is only here: its size and page count describe nothing on the server
-      SYNC[kind].pics.forEach((k) => { if (typeof b[k] === "string" && LOCAL_ONLY.test(b[k])) delete b[k]; });     // inline photos and PDFs stay on this device until uploads exist (Step 5)
-      return b;
-    },
-    _say(msg, tone) { try { if (typeof toast === "function") toast(msg, tone || "warning"); } catch {} },
-    /* one request; returns "ok" | "offline" | "refused" */
-    async _send(op) {
-      const base = "/" + SYNC[op.kind].path;
-      let method, path, body;
-      if (op.type === "place" || op.type === "unplace") {
-        method = op.type === "place" ? "PUT" : "DELETE"; body = op.type === "place" ? { position: op.body.position } : undefined;
-        path = `/series/${encodeURIComponent(op.body.series)}/lectures/${encodeURIComponent(op.id)}`;
-      }
-      else if (op.type === "link" || op.type === "unlink") { method = op.type === "link" ? "PUT" : "DELETE"; path = `/series/${encodeURIComponent(op.body.series)}/books/${encodeURIComponent(op.id)}`; }
-      else if (op.type === "ref") { method = "PATCH"; path = `${base}/${encodeURIComponent(op.id)}`; body = op.body; }      // never merged into a create: a refused link must not undo the lecture
-      else if (op.type === "create") { method = "POST"; path = base; body = { id: op.id, ...op.body }; }
-      else if (op.type === "patch") { method = "PATCH"; path = `${base}/${encodeURIComponent(op.id)}`; body = op.body; }
-      else if (op.type === "remove") { method = "DELETE"; path = `${base}/${encodeURIComponent(op.id)}`; }
-      else { method = "POST"; path = `${base}/${encodeURIComponent(op.id)}/restore`; }
-      let r; try { r = await api(method, path, body); } catch { return "offline"; }
-      if (r.status === 401) { AdminAuth.logout("Session expired"); try { location.replace("login.html?expired=1"); } catch {} return "offline"; }      // kept, sent after the next sign-in
-      if (r.status >= 500 || r.status === 419 || r.status === 429) return "offline";            // try again later
-      if (r.ok) return "ok";
-      let msg = ""; try { msg = ((await r.json()) || {}).message || ""; } catch {}
-      this._say(msg || `The server did not accept that change (${r.status}).`);
-      return "refused";
-    },
-    /* called by Admin.* after the local change; never throws */
-    push(type, kind, id, body) {
-      if (!this.synced(kind)) return;
-      const op = { type, kind, id, body: body || {} };
-      if (op.type === "patch" && !Object.keys(op.body).length) return;
-      const q = this._q();
-      // a patch merges into a queued create/patch of the same row, so the server sees one tidy request
-      const last = q[q.length - 1];
-      // never merge into the request that is being sent right now: it is removed when it finishes, and the merged change would go with it
-      const sending = this._busy && q.length === 1;
-      if (op.type === "patch" && last && !sending && last.kind === kind && last.id === id && (last.type === "patch" || last.type === "create")) { Object.assign(last.body, op.body); this._saveQ(q); }
-      else { q.push(op); this._saveQ(q); }
-      this.flush();
-    },
-    async flush() {
-      if (!API || this._busy) return; this._busy = true;
-      let refused = false;
-      try {
-        for (let q = this._q(); q.length; q = this._q()) {
-          const res = await this._send(q[0]);
-          if (res === "offline") { this._banner(); return; }
-          let nq = this._q(); nq.shift();                                    // ok or refused: this op is finished
-          if (res === "refused") {
-            refused = true;
-            if (q[0].type === "create") { nq = nq.filter((o) => !(o.kind === q[0].kind && o.id === q[0].id)); this._dropLocal(q[0].kind, q[0].id); }     // nothing else can apply to a row that was never made
-          }
-          this._saveQ(nq);
-        }
-        this._banner();
-      } finally { this._busy = false; }
-      if (refused) this.pull();
-    },
-    _dropLocal(kind, id) {
-      const c = COLL()[kind], i = c.findIndex((x) => x.id === id); if (i >= 0) c.splice(i, 1);
-      if (kind === "track") ALBUMS.forEach((a) => { a.tracks = a.tracks.filter((t) => t.id !== id); });
-      if (kind === "book") ALBUMS.forEach((a) => { if (a.bookIds) a.bookIds = a.bookIds.filter((x) => x !== id); });
-      const d = db(); if (d.created[kind]) d.created[kind] = d.created[kind].filter((x) => x.id !== id); delete d.ent[kind][id]; if (kind === "track") delete d.lectures[id]; save();
-    },
-    /* "Publish catalog": the same as `php artisan catalog:export` (super admin / editor only; the server checks) */
-    async exportCatalog() {
-      if (!API) throw new Error("Publishing needs the server.");
-      if (this.pending()) await this.flush();
-      if (this.pending()) throw new Error("Some changes are not saved to the server yet. Retry, then publish.");
-      let r; try { r = await api("POST", "/export"); } catch { throw new Error("Can't reach the server."); }
-      let j = {}; try { j = await r.json(); } catch {}
-      if (!r.ok) throw new Error(j.message || `Publishing failed (${r.status}).`);
-      return j.message || "Catalog published.";
-    },
-    _banner() {
-      if (typeof document === "undefined" || !document.body) return;
-      let b = document.getElementById("sync-banner"); const n = this.pending();
-      if (!n) { if (b) b.remove(); return; }
-      if (!b) { b = document.createElement("a"); b.id = "sync-banner"; b.className = "maint-banner"; b.href = "#"; b.addEventListener("click", (e) => { e.preventDefault(); this.flush(); }); document.querySelector(".admin-main")?.prepend(b); }
-      b.innerHTML = `${icon("alertTriangle")}<span>${n} change${n === 1 ? "" : "s"} not saved to the server yet. Click to retry.</span>`;
-    },
-    /* Server → screen. Rows the server has replace the local copy (only the synced fields); local overlays of those fields are cleared. */
-    async pull() {
-      if (!API) return false;
-      if (this.pending()) { await this.flush(); if (this.pending()) return false; }      // never overwrite edits the server has not seen yet
-      let ok = false;
-      for (const kind of this.kinds()) {
-        let r; try { r = await api("GET", "/" + SYNC[kind].path); } catch { return ok; }
-        if (!r.ok) { if (r.status === 401) { AdminAuth.logout("Session expired"); try { location.replace("login.html?expired=1"); } catch {} } return ok; }
-        const list = ((await r.json()) || {})[SYNC[kind].path] || [];
-        if (this.pending()) return false;          // something was edited while we were waiting: keep it, pull next time
-        this._apply(kind, list); ok = true;
-      }
-      if (typeof BOOKS !== "undefined") BOOKS.forEach((b) => { b.seriesIds = ALBUMS.filter((a) => (a.bookIds || []).includes(b.id)).map((a) => a.id); });
-      this.tables.forEach((t) => { try { t.refresh(); } catch {} });
-      try { document.dispatchEvent(new CustomEvent("us-admin-synced")); } catch {}
-      return ok;
-    },
-    _apply(kind, list) {
-      const coll = COLL()[kind], d = db(), fields = SYNC[kind].fields, pics = SYNC[kind].pics; let touched = false;
-      list.forEach((srv) => {
-        let row = coll.find((x) => x.id === srv.id);
-        if (!row) {
-          row = { id: srv.id, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", verified: false, featured: false, status: "Draft" };
-          if (kind === "artist") { row.img = (typeof AVATAR === "function" ? AVATAR(srv.name || srv.id, 400) : ""); row.cover = ""; }
-          if (kind === "book") { Object.assign(row, { slug: srv.slug || srv.id, pages: 0, pageOffset: 0, fileSize: 0, file: "", chapters: [], seriesIds: [], downloadable: true, readers: 0, downloads: 0, cover: (typeof ART === "function" ? ART(`book-${srv.id}`, 400, 560) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; delete row.genre; }
-          if (kind === "track") { Object.assign(row, { plays: 0, downloads: 0, likes: 0, explicit: false, downloadable: true, duration: 0, year: new Date().getFullYear(), genre: "", description: "", artist: "", album: "", art: (typeof ART === "function" ? ART(`lecture-${srv.id}`, 500, 500) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
-          if (kind === "album") { Object.assign(row, { type: "Series", tracks: [], bookIds: [], artist: "", art: (typeof ART === "function" ? ART(`series-${srv.id}`, 700, 700) : "") }); delete row.followers; delete row.listeners; delete row.country; delete row.verified; }
-          if (kind === "genre") row = { id: srv.id, slug: srv.slug || srv.id, name: srv.name || srv.id, color: "#0E7F5C", status: "Published" };
-          coll.push(row);
-        }
-        // a PDF chosen on this device (not uploaded anywhere yet) keeps its own size and page count
-        const mine = kind === "book" && LOCAL_ONLY.test(String((d.ent.book[srv.id] || {}).file || row.file || ""));
-        const here = (k) => mine && (k === "file" || k === "pages" || k === "fileSize");
-        fields.forEach((k) => {
-          let v = srv[k]; if (v === undefined || v === null || here(k)) return; if (pics.includes(k) && v === "") return;
-          if (pics.includes(k) && !/^([a-z]+:|\/\/)/i.test(v) && typeof ASSET_BASE === "string") v = ASSET_BASE + String(v).replace(/^\.?\//, "");      // "img/x.jpg" is relative to the app, not to /admin/
-          row[k] = v;
-        });
-        if (kind === "book") {
-          d.cache.book[srv.id] = { ...Object.fromEntries(["id", "slug", ...fields].filter((k) => row[k] !== undefined && !(typeof row[k] === "string" && LOCAL_ONLY.test(row[k]))).map((k) => [k, row[k]])), deleted: !!srv.deleted };
-          if (typeof BookAdminStore !== "undefined") { delete BookAdminStore.get().books[srv.id]; BookAdminStore.save(); }
-        }
-        if (kind === "track") {
-          ["plays", "downloads", "likes"].forEach((k) => { if (typeof srv[k] === "number") row[k] = srv[k]; });
-          const sh = ARTISTS.find((a) => a.id === row.artistId); if (sh) row.artist = sh.name;
-          delete row.seriesId;                                    // the server's series lists (applied next) are the truth
-          const L = { ...(d.lectures[srv.id] || {}) }; delete L.order; delete L.status; delete L.publishAt;
-          if (srv.status === "Scheduled" && srv.publishAt) { L.status = "Scheduled"; L.publishAt = srv.publishAt; }
-          d.lectures[srv.id] = L;
-          if (srv.bookRef !== undefined) {
-            if (srv.bookRef) row.bookRef = srv.bookRef; else delete row.bookRef;
-            if (srv.syncPoints) row.syncPoints = srv.syncPoints; else delete row.syncPoints;
-            if (typeof BookAdminStore !== "undefined") { delete BookAdminStore.get().links[srv.id]; BookAdminStore.save(); }
-          }
-          // remember the server's copy so the next page (e.g. the lecture editor) starts from it, not from the built-in data
-          d.cache.track[srv.id] = { ...Object.fromEntries(["id", ...fields, "plays", "downloads", "likes", "artist"].filter((k) => row[k] !== undefined && !(typeof row[k] === "string" && /^data:/i.test(row[k]))).map((k) => [k, row[k]])), deleted: !!srv.deleted };
-          if (srv.bookRef !== undefined) Object.assign(d.cache.track[srv.id], { bookRef: srv.bookRef || null, syncPoints: srv.syncPoints || null });
-          const ovt = d.ent.track[srv.id]; if (ovt) { delete ovt.seriesId; delete ovt.album; delete ovt.artist; }
-        }
-        if (kind === "album" && Array.isArray(srv.trackIds)) {
-          row.tracks = srv.trackIds.map((id) => TRACKS.find((t) => t.id === id)).filter(Boolean);
-          row.tracks.forEach((t) => { t.album = row.title; });
-          d.cache.members[srv.id] = srv.trackIds.slice();
-          const o = d.ent.album[srv.id]; if (o) delete o.tracks;
-        }
-        if (kind === "album" && Array.isArray(srv.bookIds)) {
-          row.bookIds = srv.bookIds.slice(); d.cache.seriesBooks[srv.id] = srv.bookIds.slice();
-          if (typeof BookAdminStore !== "undefined") { delete BookAdminStore.get().seriesBooks[srv.id]; BookAdminStore.save(); }
-          const o = d.ent.album[srv.id]; if (o) delete o.bookIds;
-        }
-        if (kind === "album") { const sh = ARTISTS.find((a) => a.id === row.artistId); if (sh) row.artist = sh.name; }      // the sheikh's name is shown on every series row
-        row._del = !!srv.deleted;
-        const ov = d.ent[kind][srv.id]; if (ov) { fields.forEach((k) => { if (!(pics.includes(k) && typeof ov[k] === "string" && LOCAL_ONLY.test(ov[k])) && !here(k)) delete ov[k]; }); if (!Object.keys(ov).length) delete d.ent[kind][srv.id]; }
-        // lectures keep their "made on this device" entry (the publish checklist uses it to know no audio is attached), books too (it holds the PDF)
-        if (d.created[kind] && kind !== "track" && kind !== "book") d.created[kind] = d.created[kind].filter((x) => x.id !== srv.id);
-        touched = true;
-      });
-      if (kind === "track" && typeof _seriesOfCache !== "undefined") Object.keys(_seriesOfCache).forEach((k) => delete _seriesOfCache[k]);
-      if (touched) save();
-    },
-  };
 
   const Admin = {
     KIND_LABEL,
@@ -490,7 +183,6 @@
       if (d.created[kind] && d.created[kind].some((x) => x.id === id)) Object.assign(d.created[kind].find((x) => x.id === id), patch);
       d.ent[kind][id] = { ...(d.ent[kind][id] || {}), ...patch };
       save();
-      if (opts.sync !== false) Sync.push("patch", kind, id, Sync.synced(kind) ? Sync._body(kind, patch, id) : {});
       if (opts.audit !== false) {
         const changed = Object.keys(patch).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(patch[k]));
         if (changed.length) Audit.log({ action: opts.action || "Edited", kind, id, label: rowLabel(kind, row), detail: changed.map((k) => `${k}: ${short(before[k])} → ${short(patch[k])}`).join("; ") });
@@ -525,7 +217,6 @@
         Audit.log({ action: "Deleted", kind, id, label: t.label, detail: "Moved to trash", undo: { type: "restore", tid: t.tid } });
       });
       save();
-      done.forEach((t) => Sync.push("remove", kind, t.id));
       return done;
     },
     restore(tid, opts = {}) {
@@ -534,7 +225,6 @@
       d.trash.splice(i, 1);
       const r = this.find(t.kind, t.id); if (r) r._del = false;
       save();
-      Sync.push("restore", t.kind, t.id);
       if (!opts.silent) Audit.log({ action: "Restored", kind: t.kind, id: t.id, label: t.label, detail: "Back from trash" });
       return true;
     },
@@ -557,46 +247,11 @@
     create(kind, obj) {
       const d = db(); d.created[kind].push(obj); this.collection(kind).push(obj); obj._del = false;
       Audit.log({ action: "Created", kind, id: obj.id, label: rowLabel(kind, obj) });
-      Sync.push("create", kind, obj.id, Sync.synced(kind) ? Sync._body(kind, obj, obj.id) : {});
       return obj;
-    },
-    /* Series membership. The screen is updated by the caller; these only tell the server. position: 0 = first. */
-    placeLecture(trackId, seriesId, position) { Sync.push("place", "track", trackId, { series: seriesId, position: Math.max(0, position | 0) }); },
-    unplaceLecture(trackId, seriesId) { Sync.push("unplace", "track", trackId, { series: seriesId }); },
-    /* The books attached to a series. Updates the screen and tells the server only what changed. */
-    setSeriesBooks(seriesId, ids) {
-      const a = ALBUMS.find((x) => x.id === seriesId); if (!a) return;
-      const was = a.bookIds || [], now = [...new Set(ids)];
-      a.bookIds = now;
-      const o = BookAdminStore.get(); o.seriesBooks[a.id] = now; BookAdminStore.save();
-      BOOKS.forEach((b) => { b.seriesIds = ALBUMS.filter((x) => (x.bookIds || []).includes(b.id)).map((x) => x.id); });
-      was.filter((id) => !now.includes(id)).forEach((id) => Sync.push("unlink", "book", id, { series: a.id }));
-      now.filter((id) => !was.includes(id)).forEach((id) => Sync.push("link", "book", id, { series: a.id }));
-    },
-    /* A lecture's pages in a book: link = { bookId, from, to, sync: [{t, page}] }, or null to unlink. Nothing happens if nothing changed. */
-    linkLecture(trackId, link) {
-      const t = TRACKS.find((x) => x.id === trackId); if (!t) return;
-      const ref = link ? { bookId: link.bookId, from: link.from, to: link.to } : null, sync = link && link.sync && link.sync.length ? link.sync : null;
-      const same = JSON.stringify([t.bookRef ? { bookId: t.bookRef.bookId, from: t.bookRef.from, to: t.bookRef.to } : null, t.syncPoints && t.syncPoints.length ? t.syncPoints : null]) === JSON.stringify([ref, sync]);
-      const o = BookAdminStore.get(); o.links[trackId] = ref ? { ...ref, sync: sync || [] } : null; BookAdminStore.save();
-      if (ref) t.bookRef = { ...ref }; else delete t.bookRef;
-      if (sync) t.syncPoints = sync; else delete t.syncPoints;
-      if (!same) Sync.push("ref", "track", trackId, { bookRef: ref, syncPoints: sync });
-    },
-    /* Topic rename, server mode: the server rewrites the topic text in MySQL by itself (one transaction), so here only the screen is
-       brought up to date. Nothing is sent per item; the next pull replaces these local copies with the server's. */
-    renameTopicOnScreen(from, to) {
-      const q = { audit: false, sync: false };
-      ARTISTS.forEach((a) => { if (a.genre === from) this.patch("artist", a.id, { genre: to }, q); });
-      ALBUMS.forEach((a) => { if (a.genre === from) this.patch("album", a.id, { genre: to }, q); });
-      TRACKS.forEach((a) => { if (a.genre === from) this.patch("track", a.id, { genre: to }, q); });
-      BOOKS.forEach((b) => { if (b.topic === from) this.patch("book", b.id, { topic: to }, q); });
     },
     nextId(kind) {
       const pre = { artist: "", album: "alb-", track: "trk-", book: "book-" }[kind] || "";
       if (kind === "artist") return null;
-      // with a server, counting up is unsafe: a sheikh account only sees its own rows, and other devices create rows too
-      if (Sync.synced(kind)) return `${pre}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const nums = this.collection(kind).map((x) => parseInt(String(x.id).replace(/\D+/g, ""), 10)).filter(Number.isFinite);
       return `${pre}${Math.max(0, ...nums) + 1}`;
     },
@@ -701,11 +356,11 @@
       const r = await this._open(`
         <h3>${esc(o.title || "")}</h3>
         ${o.body ? `<div class="confirm-body">${o.body}</div>` : ""}
-        <div class="field" style="margin:12px 0 0;"><label>${esc(o.label || "")}</label>${o.multiline ? `<textarea class="textarea" data-prompt rows="4" placeholder="${esc(o.placeholder || "")}">${esc(o.value || "")}</textarea>` : `<input class="input" data-prompt type="${o.password ? "password" : "text"}" autocomplete="${o.password ? "new-password" : "off"}" value="${esc(o.value || "")}" placeholder="${esc(o.placeholder || "")}" />`}</div>
+        <div class="field" style="margin:12px 0 0;"><label>${esc(o.label || "")}</label>${o.multiline ? `<textarea class="textarea" data-prompt rows="4" placeholder="${esc(o.placeholder || "")}">${esc(o.value || "")}</textarea>` : `<input class="input" data-prompt value="${esc(o.value || "")}" placeholder="${esc(o.placeholder || "")}" />`}</div>
         <div class="confirm-actions"><button type="button" class="btn btn-ghost" data-no>Cancel</button><button type="button" class="btn btn-primary" data-yes>${esc(o.confirmText || "Save")}</button></div>`,
       (box, finish) => {
         const inp = box.querySelector("[data-prompt]");
-        const go = () => { const v = o.password ? inp.value : inp.value.trim(); if (!v && !o.allowEmpty) { inp.focus(); return; } finish(v); };
+        const go = () => { const v = inp.value.trim(); if (!v && !o.allowEmpty) { inp.focus(); return; } finish(v); };
         box.querySelector("[data-no]").addEventListener("click", () => finish(null));
         box.querySelector("[data-yes]").addEventListener("click", go);
         if (!o.multiline) inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
@@ -840,7 +495,6 @@
       this.o = { getId: (r) => r.id, pageSize: 10, select: true, ...o };
       this.s = { q: "", f: {}, tab: o.tabs ? o.tabs.options[0].v : "", sort: o.defaultSort ? { ...o.defaultSort } : null, page: 1, size: this.o.pageSize, sel: new Set(), allMatching: false };
       this._build(); this.render();
-      if (typeof Sync !== "undefined") Sync.tables.push(this);
     }
     _views() { const d = db(); return (d.filters[this.o.id] = d.filters[this.o.id] || []); }
     _build() {
@@ -1066,14 +720,7 @@
     /* called by initAdminPage() in shell.js. Returns false if the page must not render. */
     boot(active) {
       if (!AdminAuth.me()) { location.replace(`login.html?next=${encodeURIComponent(location.pathname.split("/").pop() + location.hash)}`); return false; }
-      if (API) {     // the server is the authority: if its session ended, so does ours (offline = keep going)
-        api("GET", "/me").then((r) => {
-          if (r.status === 401) { AdminAuth.logout("Session expired"); location.replace("login.html?expired=1"); }
-          else if (r.ok) r.json().then((u) => { try { localStorage.setItem(SERVER_USER_KEY, JSON.stringify(u)); } catch {} }).catch(() => {});
-        }).catch(() => {});
-      }
       Admin.autoPurge();
-      if (API) setTimeout(() => { AdminSettings.load(); AuditApi.flush(); Sync.pull(); }, 0);       // after the page has built its tables, so they can refresh
       return true;
     },
     after(active) {
@@ -1195,5 +842,5 @@
     clear(commentId) { const d = db(); d.mod.cleared = d.mod.cleared || {}; d.mod.cleared[commentId] = true; save(); },
   };
 
-  Object.assign(window, { StaffApi, AuditApi, AdminSync: Sync, esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
+  Object.assign(window, { esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
 })();

@@ -22,7 +22,7 @@
 
         <div class="page-header">
           <div><h1 style="font-size:22px;">Sheikhs</h1><p>Profiles, visibility and who appears on the site.</p></div>
-          <div class="flex gap-8"><button class="btn btn-secondary" id="export-btn" hidden></button><button class="btn btn-primary" id="add-btn" hidden></button></div>
+          <button class="btn btn-primary" id="add-btn" hidden></button>
         </div>
         <div id="table"></div>
 
@@ -47,10 +47,7 @@
     </div>
   </div>
 
-  <script src="../js/catalog.bundle.js"></script>
-  <script src="../js/catalog.boot.js"></script>
   <script src="../js/data.js"></script>
-  <script src="../js/catalog.refresh.js" defer></script>
   <script src="../js/icons.js"></script>
   <script src="../js/shell.js"></script>
   <script src="../js/app.js"></script>
@@ -145,15 +142,6 @@
         const file = f.files[0]; if (!file) return;
         const err = Upload.checkImage(file); if (err) return toast(err, "warning");
         try { newImg = await Upload.imageToDataURL(file, { maxSide: 500 }); Panel.el.querySelector(".panel-img").src = newImg; $("ph-text").textContent = `New photo ready: ${file.name}`; Panel._setDirty(true); } catch (e) { toast(e.message, "warning"); }
-      });
-    }
-
-    /* ---- Publish catalog (server mode; super admin / editor) ---- */
-    if (window.US_ADMIN_API && ["super_admin", "editor"].includes(AdminAuth.role())) {
-      const eb = $("export-btn"); eb.hidden = false; eb.innerHTML = ICONS.download + "<span>Publish catalog</span>";
-      eb.setAttribute("data-busy", "Publishing…");
-      eb.addEventListener("click", async () => {
-        try { toast(await AdminSync.exportCatalog(), "success"); } catch (e) { toast(e.message, "warning"); }
       });
     }
 
