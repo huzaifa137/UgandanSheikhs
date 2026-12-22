@@ -2,3 +2,4 @@ node_modules/
 *.jks
 *.keystore
 .env
+android/

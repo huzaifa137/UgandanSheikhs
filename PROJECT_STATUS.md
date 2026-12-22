@@ -23,6 +23,7 @@ The UI in `artistcamp/` is finished and approved: **do not redesign it**.
 
 ```
 artistcamp/       the site (web root). *.html, admin/, css/, js/, img/, fonts/
+docs/LARAVEL_PLAN.md  the 10 implementation patches and login design
 artistcamp/README.md   pages, components, Laravel integration points and build order (sections 8 and 10)
 vercel.json       static preview hosting of artistcamp/
 ```
@@ -30,19 +31,39 @@ vercel.json       static preview hosting of artistcamp/
 ## 4. Working agreement
 
 - Changes are delivered as git patches, checked against a fresh clone.
-- Windows PowerShell: one command per line.
+- Windows PowerShell: give **all commands of a handover in one code block**, so they can be copied and pasted once.
+  Wrap the steps after `git apply` so nothing is committed if the patch fails:
+
+  ```powershell
+  cd C:\Users\USER\Desktop\UgandanSheikhs
+  git pull
+  git apply --whitespace=nowarn NAME.patch
+  if ($LASTEXITCODE -eq 0) {
+      del NAME.patch
+      git add -A
+      git commit -m "MESSAGE"
+      git push
+  }
+  ```
 - Keep the UI visually identical. Say what was not tested.
 - Repo is public: never commit `.env`, passwords, keys or keystores.
 
-## 5. Roadmap
+## 5. Roadmap (details: `docs/LARAVEL_PLAN.md`)
 
 - [x] UI (listener + admin) as static HTML
 - [x] Remove the offline / GitHub APK system (2026-12-22)
-- [ ] Laravel backend: real sign-in and roles first, then sheikhs, series, lectures, books, topics, uploads
-- [ ] Connect the pages to Laravel (Blade or API), replacing `js/data.js`
-- [ ] Domain + PHP hosting with HTTPS
-- [ ] Listener accounts, account deletion, privacy policy
-- [ ] median.co build, device testing, store listing
+- [ ] 1. Laravel foundation
+- [ ] 2. Shared layouts
+- [ ] 3. All pages into Blade
+- [ ] 4. Staff logins, roles, audit log
+- [ ] 5. Listener accounts
+- [ ] 6. Topics, sheikhs, series
+- [ ] 7. Lectures and audio
+- [ ] 8. Books and reader
+- [ ] 9. Likes, playlists, history, comments, moderation, notifications
+- [ ] 10. Featured, settings, deployment, median.co, Play testing
+
+**Next:** patch 1.
 
 ## 6. Known issues
 
@@ -54,5 +75,6 @@ vercel.json       static preview hosting of artistcamp/
 
 ## 7. Update log
 
+- **2026-12-22** — Added the 10-patch Laravel plan with SMASA-style logins; seeded test accounts and one-block handover commands; removed leftover `android/` build files.
 - **2026-12-22** — Removed Capacitor, Android project, CI APK build, offline catalog layer, `backend/`, tests and
   the server wiring in the admin. Kept self-hosted fonts, screen transitions, loading buttons and reader top-bar fix.
