@@ -2,7 +2,16 @@
 
 > Read this first. Update it in every patch (roadmap, update log, known issues).
 
-Last updated: 2026-12-22 · Owner: Huzaiphar (Windows + PowerShell)
+Last updated: 2026-12-26 · Owner: Huzaiphar (Windows + PowerShell)
+
+## Where we stopped (resume here)
+
+- **Patch 1** (`patch-01-foundation-php82.patch`) is delivered. It counts as done once the owner has applied it,
+  `php artisan test` passes on their PC and http://localhost:8000 shows "Laravel foundation is ready".
+  Ask for that result first.
+- **Then:** patch 2, shared layouts. The header, sidebar, bottom menu and player are drawn today by
+  `public/js/shell.js`; their markup moves into Blade layouts, behaviour stays in JS.
+- Checked before delivery on PHP 8.2 with MariaDB 10.11. Not yet run on Windows or XAMPP.
 
 ## 1. What we are building
 
@@ -11,8 +20,8 @@ The UI in `artistcamp/` is finished and approved: **do not redesign it**.
 
 ## 2. Architecture (decided 2026-12-22)
 
-- **Now:** plain static HTML/CSS/JS in `artistcamp/`, sample data in `js/data.js`. No build step.
-- **Next:** a Laravel + MySQL backend, implemented fresh.
+- **Now:** Laravel 12 (PHP 8.2) + MariaDB/MySQL at the repo root, being built patch by patch.
+  The screens are still static HTML in `artistcamp/` with sample data until patches 2 and 3 move them.
 - **Release:** host on the owner's paid domain, wrap that site with median.co (or similar) into an APK/AAB,
   publish from the owner's developer account.
 - The app now **depends on the domain and server**. Offline use and "works without a domain" are no longer goals.
@@ -22,7 +31,10 @@ The UI in `artistcamp/` is finished and approved: **do not redesign it**.
 ## 3. Repo map
 
 ```
-artistcamp/       the site (web root). *.html, admin/, css/, js/, img/, fonts/
+app/ bootstrap/ config/ database/ routes/ tests/   Laravel 12
+public/           web root: css/, js/, img/, fonts/ (copied from artistcamp/)
+resources/views/  Blade views (errors/ and a temporary start page so far)
+artistcamp/       original static design. Until patch 3 removes it, change an asset in BOTH places
 docs/LARAVEL_PLAN.md  the 10 implementation patches and login design
 artistcamp/README.md   pages, components, Laravel integration points and build order (sections 8 and 10)
 vercel.json       static preview hosting of artistcamp/
@@ -52,7 +64,7 @@ vercel.json       static preview hosting of artistcamp/
 
 - [x] UI (listener + admin) as static HTML
 - [x] Remove the offline / GitHub APK system (2026-12-22)
-- [ ] 1. Laravel foundation
+- [x] 1. Laravel foundation (2026-12-22)
 - [ ] 2. Shared layouts
 - [ ] 3. All pages into Blade
 - [ ] 4. Staff logins, roles, audit log
@@ -63,10 +75,14 @@ vercel.json       static preview hosting of artistcamp/
 - [ ] 9. Likes, playlists, history, comments, moderation, notifications
 - [ ] 10. Featured, settings, deployment, median.co, Play testing
 
-**Next:** patch 1.
+**Next:** patch 2 (shared layouts).
 
 ## 6. Known issues
 
+- Use PHP **8.2.35 or newer** on any machine that serves web requests (earlier releases have critical remote-code flaws).
+- **Before going live:** PHP 8.2 security support ends 31 Dec 2026 and for Laravel 12 on 24 Feb 2027. Plan the move to PHP 8.3+ and Laravel 13 (patch 10 at the latest).
+- Error page buttons to `/login` and `/settings` lead to 404 until patch 3.
+- `public/js/admin-core.js` still holds demo accounts: do not deploy before patch 4.
 - All data is sample data. Listener sign in / register accept any input.
 - The admin has **demo accounts** and keeps edits only in the browser. It is not secure: replace with
   Laravel sign-in before the site goes on the real domain.
@@ -75,6 +91,8 @@ vercel.json       static preview hosting of artistcamp/
 
 ## 7. Update log
 
+- **2026-12-26** — Added "Where we stopped" and brought the architecture notes up to date.
+- **2026-12-22** — Patch 1: Laravel 12 skeleton (for PHP 8.2), MariaDB `.env.example`, assets in `public/`, six Blade error pages, security headers, `tests/Feature/FoundationTest.php`. Run `php artisan test`.
 - **2026-12-22** — Added the 10-patch Laravel plan with SMASA-style logins; seeded test accounts and one-block handover commands; removed leftover `android/` build files.
 - **2026-12-22** — Removed Capacitor, Android project, CI APK build, offline catalog layer, `backend/`, tests and
   the server wiring in the admin. Kept self-hosted fonts, screen transitions, loading buttons and reader top-bar fix.

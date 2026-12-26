@@ -3,7 +3,7 @@
 Written 2026-12-22. One patch at a time, in order. A patch starts only after the previous one is applied and checked.
 
 ## Ground rules
-- Laravel 13 (PHP 8.3+), MySQL, Blade. Laravel lives at the repo root (same repo).
+- Laravel 12 on PHP 8.2 (8.2.35 or newer), MariaDB or MySQL, Blade. Laravel lives at the repo root (same repo).
 - The design does not change. Each converted page is compared with its `artistcamp/` original.
 - Custom logins in the style of SMASA: own controllers, session keys, own middleware. No Breeze, Jetstream or Fortify.
 - Listening and reading need no account. An account adds sync (likes, history, bookmarks, notes).
@@ -99,7 +99,7 @@ Likes, follows, playlists, listening history, resume position, search, comments 
 
 ### 10. Featured, settings, launch
 Featured lists, admin settings, dashboard figures, trash and restore, remove `js/data.js` sample data, backups, tests,
-deploy guide (domain, HTTPS, storage link, scheduler, queue), then median.co: splash, icons, offline screen, push
+upgrade to PHP 8.3+ and Laravel 13 before launch, deploy guide (domain, HTTPS, storage link, scheduler, queue), then median.co: splash, icons, offline screen, push
 notifications, file download behaviour, store listing and closed testing.
 **Done when:** the app from the Play testing track works against the live domain.
 
