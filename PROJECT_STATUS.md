@@ -6,10 +6,10 @@ Last updated: 2026-12-26 · Owner: Huzaiphar (Windows + PowerShell)
 
 ## Where we stopped (resume here)
 
-- **Patches 1 and 2** are applied and pushed (`cbc6b40`); 9 tests passed on the owner's PC.
-- **Patch 3** (`patch-03-all-pages.patch`) is delivered. It counts as done once `php artisan test` passes there
-  and `/`, `/album`, `/reader?id=book-1` and `/admin/users` work under `php artisan serve`. Ask for that result first.
-- **Then:** patch 4, staff logins, roles and audit log (`docs/LARAVEL_PLAN.md`).
+- **Patches 1 to 3** are applied and pushed (`4722bdd`); 14 tests passed on the owner's PC.
+- **Patch 4** (`patch-04-staff-logins.patch`) is delivered. It counts as done once, on the owner's PC, `php artisan migrate`,
+  `php artisan db:seed` and `php artisan test` pass and signing in works at `/admin/login`. Ask for that result first.
+- **Then:** patch 5, listener accounts (`docs/LARAVEL_PLAN.md`). Needs an SMTP mail service from the owner.
 
 ## 1. What we are building
 
@@ -19,7 +19,7 @@ The UI (now Blade, notes in `docs/FRONTEND.md`) is finished and approved: **do n
 ## 2. Architecture (decided 2026-12-22)
 
 - **Now:** Laravel 12 (PHP 8.2) + MariaDB/MySQL at the repo root, being built patch by patch.
-  All screens are Blade views and still show sample data until patches 4 to 10.
+  All screens are Blade views; staff sign-in, roles and audit log are real, content is still sample data until patches 6 to 10.
 - **Release:** host on the owner's paid domain, wrap that site with median.co (or similar) into an APK/AAB,
   publish from the owner's developer account.
 - The app now **depends on the domain and server**. Offline use and "works without a domain" are no longer goals.
@@ -56,7 +56,7 @@ open the folder instead of the page. A test checks this.
 - [x] 1. Laravel foundation (2026-12-22)
 - [x] 2. Shared layouts (2026-12-26)
 - [x] 3. All pages into Blade (2026-12-26)
-- [ ] 4. Staff logins, roles, audit log
+- [x] 4. Staff logins, roles, audit log (2026-12-26)
 - [ ] 5. Listener accounts
 - [ ] 6. Topics, sheikhs, series
 - [ ] 7. Lectures and audio
@@ -64,25 +64,25 @@ open the folder instead of the page. A test checks this.
 - [ ] 9. Likes, playlists, history, comments, moderation, notifications
 - [ ] 10. Featured, settings, deployment, median.co, Play testing
 
-**Next:** patch 4 (staff logins and roles).
+**Next:** patch 5 (listener accounts).
 
 ## 6. Known issues
 
 - Use PHP **8.2.35 or newer** on any machine that serves web requests (earlier releases have critical remote-code flaws).
 - **Before going live:** PHP 8.2 security support ends 31 Dec 2026 and for Laravel 12 on 24 Feb 2027. Plan the move to PHP 8.3+ and Laravel 13 (patch 10 at the latest).
 - The Vercel static preview ended with patch 3 (`vercel.json` removed): Laravel needs a PHP host.
-- Admin sign-out lands on `/admin/login?expired=1` and shows the "inactivity" note (same in the old design). Replaced in patch 4.
-- `/admin/*` answers only when `APP_ENV` is `local` or `testing` (`LocalOnly` middleware) until patch 4.
-- Demo "sheikh" role: the dashboard script fails with "reading 'sheikhId'". Fix with patch 4.
-- `public/js/admin-core.js` still holds demo accounts: do not deploy before patch 4.
+- Admin **content** edits (sheikhs, lectures, books, comments, users, settings) are still kept only in the browser and are
+  not in the audit log. A sheikh account's "own content only" view is done in the browser until patches 6 to 8 filter in the database.
+- The inactivity time and minimum password length come from `.env` (`STAFF_TIMEOUT_MINUTES`, `STAFF_MIN_PASSWORD`).
 - All data is sample data. Listener sign in / register accept any input.
-- The admin has **demo accounts** and keeps edits only in the browser. It is not secure: replace with
-  Laravel sign-in before the site goes on the real domain.
 - "Download PDF" / "Share" and audio downloads need testing inside the wrapped app.
 - median.co shows its own launch splash; the old in-page splash (Capacitor only) was removed.
 
 ## 7. Update log
 
+- **2026-12-26** — Patch 4: `staff` and `audit_logs` tables; staff sign-in/out, idle timeout, temporary passwords with forced
+  change; `staff` and `staff.page` middleware; roles in `App\Support\Permissions`; Staff & roles and Audit log use the server;
+  `php artisan staff:create`; `StaffSeeder`; demo accounts and "Preview as another role" removed.
 - **2026-12-26** — Patch 3: every page is Blade with a clean address; JavaScript builds clean links; `.html` links still
   redirect; book PDF moved to `public/files/books/`; `artistcamp/` and `vercel.json` removed; notes moved to `docs/FRONTEND.md`;
   `tests/Feature/PagesTest.php` added.

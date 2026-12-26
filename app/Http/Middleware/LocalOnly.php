@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Hides the admin outside a development machine until patch 4 adds real staff sign-in. */
+/** For pages that only exist on a development machine. */
 class LocalOnly
 {
     public function handle(Request $request, Closure $next): Response

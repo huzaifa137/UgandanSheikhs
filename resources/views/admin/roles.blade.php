@@ -14,15 +14,13 @@
           <h2>What each role can do</h2><p class="desc">Sheikh accounts only ever see their own lectures, series, books, comments and statistics.</p>
           <div style="overflow-x:auto;"><table class="data-table" id="matrix" style="min-width:560px;"></table></div>
         </div>
-        <div class="hint-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div><strong>Prototype note.</strong> Roles are enforced in the browser so you can click through each experience (use “Preview as another role” under your avatar). A real deployment must check the same rules on the server for every request: Laravel Gates/Policies on each controller, with the sheikh scope applied in the database query. See the README section “Admin”.</div></div>
-
         <div class="modal modal-md" id="invite-modal" role="dialog" aria-modal="true" aria-labelledby="inv-title">
           <div class="modal-head"><h3 id="inv-title">Add staff member</h3><button class="icon-btn" id="inv-close" aria-label="Close" onclick="closeModals()"></button></div>
           <div class="field"><label for="i-name">Full name *</label><input class="input" id="i-name" /><span class="field-hint field-err" id="e-name"></span></div>
           <div class="field"><label for="i-email">Email *</label><input class="input" id="i-email" type="email" /><span class="field-hint field-err" id="e-email"></span></div>
           <div class="field"><label for="i-role">Role</label><select class="select" id="i-role"></select><span class="field-hint" id="i-role-desc"></span></div>
           <div class="field" id="i-sheikh-wrap" hidden><label for="i-sheikh">Which sheikh is this account for? *</label><select class="select" id="i-sheikh"></select><span class="field-hint field-err" id="e-sheikh"></span></div>
-          <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModals()">Cancel</button><button class="btn btn-primary" id="i-create">Add and send invite</button></div>
+          <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModals()">Cancel</button><button class="btn btn-primary" id="i-create">Add staff member</button></div>
         </div>
 
       
@@ -30,6 +28,7 @@
 @endsection
 
 @push('scripts')
+<script>window.STAFF_LIST = {{ Illuminate\Support\Js::from($staffList) }};</script>
 @verbatim
 <script>
 
@@ -66,15 +65,26 @@
     async function remove(r) {
       if (r.role === "super_admin" && supers().length <= 1) return toast("There must be at least one active super admin", "warning");
       if (!(await Confirm.ask({ title: `Remove ${r.name}?`, body: `They lose access to the admin straight away. Content they created stays.`, confirmText: "Remove access", tone: "danger" }))) return;
-      const list = AdminAuth.staff(); list.splice(list.findIndex((x) => x.id === r.id), 1); AdminDB.save();
-      Audit.log({ action: "Removed staff", kind: "staff", id: r.id, label: r.name, detail: ROLES[r.role].label }); toast("Staff member removed", "warning"); table.refresh();
+      const res = await AdminApi("DELETE", `staff/${r.id}`);
+      if (!res.ok) return toast(firstError(res), "warning");
+      const list = AdminAuth.staff(); list.splice(list.findIndex((x) => x.id === r.id), 1);
+      toast("Staff member removed", "warning"); table.refresh();
+      return true;
+    }
+    function firstError(res) { return Object.values(res.data.errors || {})[0]?.[0] || res.data.message || "That didn't work. Please try again."; }
+    async function resetPassword(r) {
+      if (!(await Confirm.ask({ title: `Reset ${r.name}'s password?`, body: "They are signed out and get a temporary password, which you pass on to them.", confirmText: "Reset password", tone: "primary" }))) return;
+      const res = await AdminApi("POST", `staff/${r.id}/password`);
+      if (!res.ok) return toast(firstError(res), "warning");
+      showTemporaryPassword(r.name, r.email, res.data.password);
     }
     function openPanel(r, ctx) {
       const self = r.id === me.id;
       Panel.open({
         title: r.name, subtitle: r.email, img: AVATAR(r.name, 100), badges: roleBadge(r.role) + `<span class="badge ${r.status === "Active" ? "badge-success" : "badge-neutral"}">${esc(r.status)}</span>`,
         nav: { index: ctx.index, count: ctx.count, go: ctx.go },
-        deleteText: "Remove access", onDelete: self ? null : async () => { await remove(r); Panel.close(true); },
+        deleteText: "Remove access", onDelete: self ? null : async () => { if (await remove(r)) Panel.close(true); },
+        actions: self ? [] : [{ label: "Reset password", icon: "lock", run: () => resetPassword(r) }],
         intro: `<div class="hint-box">${ICONS.lock}<div>${esc(ROLES[r.role].desc)}</div></div>`,
         values: { name: r.name, email: r.email, role: r.role, sheikhId: r.sheikhId || "", status: r.status },
         sections: [{ title: "Account", fields: [
@@ -93,9 +103,9 @@
         },
         onSave: async (v) => {
           if (v.role !== r.role && !(await Confirm.ask({ title: "Change this role?", body: `${esc(r.name)} will go from <strong>${esc(ROLES[r.role].label)}</strong> to <strong>${esc(ROLES[v.role].label)}</strong> and see a different admin next time the page loads.`, confirmText: "Change role", tone: "primary" }))) return false;
-          const before = `${ROLES[r.role].label}/${r.status}`;
-          Object.assign(r, { name: v.name.trim(), email: v.email.trim(), role: v.role, status: v.status, sheikhId: v.role === "sheikh" ? v.sheikhId : undefined }); AdminDB.save();
-          Audit.log({ action: "Edited staff", kind: "staff", id: r.id, label: r.name, detail: `${before} → ${ROLES[r.role].label}/${r.status}` });
+          const res = await AdminApi("PUT", `staff/${r.id}`, { name: v.name.trim(), email: v.email.trim(), role: v.role, status: v.status, sheikh_ref: v.role === "sheikh" ? v.sheikhId : null });
+          if (!res.ok) { toast(firstError(res), "warning"); return false; }
+          Object.assign(r, res.data.staff);
           toast("Saved", "success"); table.refresh(); ctx.go(table._rows.findIndex((x) => x.id === r.id));
         },
       });
@@ -107,16 +117,23 @@
     const roleChange = () => { $("i-role-desc").textContent = ROLES[$("i-role").value].desc; $("i-sheikh-wrap").hidden = $("i-role").value !== "sheikh"; };
     $("i-role").addEventListener("change", roleChange); roleChange();
     $("invite-btn").addEventListener("click", () => { ensureOverlay(); openModal("invite-modal"); setTimeout(() => $("i-name").focus(), 80); });
-    $("i-create").addEventListener("click", () => {
+    $("i-create").addEventListener("click", async () => {
       ["e-name", "e-email", "e-sheikh"].forEach((x) => { $(x).textContent = ""; });
       const name = $("i-name").value.trim(), email = $("i-email").value.trim(), role = $("i-role").value, sh = $("i-sheikh").value;
       if (name.length < 3) { $("e-name").textContent = "Enter their full name."; return $("i-name").focus(); }
       if (!/^\S+@\S+\.\S+$/.test(email)) { $("e-email").textContent = "Enter a valid email address."; return $("i-email").focus(); }
       if (AdminAuth.staff().some((s) => s.email.toLowerCase() === email.toLowerCase())) { $("e-email").textContent = "That email already has an account."; return $("i-email").focus(); }
       if (role === "sheikh" && !sh) { $("e-sheikh").textContent = "Choose the sheikh."; return $("i-sheikh").focus(); }
-      AdminAuth.staff().push({ id: Admin.uid("stf"), name, email, role, sheikhId: role === "sheikh" ? sh : undefined, status: "Active", created: new Date().toISOString() }); AdminDB.save();
-      Audit.log({ action: "Added staff", kind: "staff", label: name, detail: `${ROLES[role].label} · ${email}` });
-      closeModals(); ["i-name", "i-email"].forEach((x) => { $(x).value = ""; }); toast(`${name} added. In production they would get an email invite.`, "success"); table.refresh();
+      const res = await AdminApi("POST", "staff", { name, email, role, sheikh_ref: role === "sheikh" ? sh : null });
+      if (!res.ok) {
+        const e = res.data.errors || {};
+        if (!e.name && !e.email && !e.sheikh_ref) return toast(firstError(res), "warning");
+        $("e-name").textContent = e.name?.[0] || ""; $("e-email").textContent = e.email?.[0] || ""; $("e-sheikh").textContent = e.sheikh_ref?.[0] || "";
+        return;
+      }
+      AdminAuth.staff().push(res.data.staff);
+      closeModals(); ["i-name", "i-email"].forEach((x) => { $(x).value = ""; }); table.refresh();
+      showTemporaryPassword(name, res.data.staff.email, res.data.password);
     });
 
     /* permission matrix */

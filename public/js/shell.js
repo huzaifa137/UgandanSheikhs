@@ -128,10 +128,9 @@ function adminQueues() {
   return { moderation, comments: moderation, reports: moderation, draftBooks, unmappedBooks, orphanLectures, emptySeries, suspended, trash, draftLectures };
 }
 
-/* the signed-in staff member (falls back to the demo profile if admin-core.js isn't loaded) */
+/* the signed-in staff member */
 function adminMe() {
-  const m = window.AdminAuth && AdminAuth.me();
-  if (!m) return { name: CURRENT_USER.name, avatar: CURRENT_USER.avatar, roleLabel: "Admin", role: "super_admin" };
+  const m = AdminAuth.me();
   return { ...m, avatar: AVATAR(m.name, 100), roleLabel: AdminAuth.ROLES[m.role].label };
 }
 
@@ -181,8 +180,6 @@ function renderAdminTopbar(title) {
   bell.setAttribute("aria-label", `${waiting} items need attention`);
   if (waiting) bell.insertAdjacentHTML("beforeend", `<span class="bell-count">${waiting > 9 ? "9+" : waiting}</span>`);
   document.getElementById("admin-bell-menu").insertAdjacentHTML("beforeend", alerts.length ? alerts.map((a) => `<a class="menu-item" href="${a.href}">${ICONS[a.icon]}${a.text}</a>`).join("") : `<div class="menu-item" style="color:var(--text-secondary);">You're all caught up.</div>`);
-  const staff = window.AdminAuth ? AdminAuth.staff().filter((x) => x.status === "Active") : [];
-  if (staff.length > 1) document.getElementById("admin-role-switch").innerHTML = `<div class="menu-divider"></div><div class="nav-group-label" style="padding:6px 10px;">Preview as another role (demo)</div>${staff.map((m) => `<button type="button" class="menu-item menu-role ${m.id === me.id ? "current" : ""}" data-admin-switch="${m.id}"><span class="truncate">${escapeHTML(m.name)}</span><span style="font-size:11px;opacity:.7;">${escapeHTML(AdminAuth.ROLES[m.role].label)}</span></button>`).join("")}`;
   wireMenu("admin-theme-btn", "admin-theme-menu");
   document.getElementById("admin-theme-menu").addEventListener("click", () => { const m = document.getElementById("admin-theme-menu"); setTimeout(() => m.classList.add("open"), 0); });
   if (window.Theme) { Theme.set(Theme.get()); }   // re-sync the new picker buttons with the saved theme
@@ -220,12 +217,9 @@ function initAdminPage(active, title) {
   }
 }
 
-/* ---- Sign out / preview as another role ---- */
+/* ---- Sign out ---- */
 document.addEventListener("click", (e) => {
-  const out = e.target.closest("[data-admin-logout]");
-  if (out) { e.preventDefault(); if (window.AdminAuth) AdminAuth.logout(); location.href = "login"; return; }
-  const sw = e.target.closest("[data-admin-switch]");
-  if (sw && window.AdminAuth) { e.preventDefault(); AdminAuth.login(sw.dataset.adminSwitch); const here = location.pathname.split("/").pop() || "dashboard"; location.href = AdminAuth.canPage(here.replace(".html", "")) ? here : "dashboard"; }
+  if (e.target.closest("[data-admin-logout]")) { e.preventDefault(); AdminAuth.logout(); }
 });
 
 /* ---- Admin slide-in menu (small screens) ---- */

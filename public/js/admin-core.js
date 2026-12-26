@@ -2,7 +2,7 @@
    Ugandan Sheikhs — Admin core
    Loaded on every admin page, after data.js / icons.js / shell.js / app.js.
 
-   Roles & access ........ AdminAuth, ROLES
+   Roles & access ........ AdminAuth, ROLES, AdminApi  (identity and roles come from the server: window.STAFF)
    Settings .............. AdminSettings
    Audit trail ........... Audit
    Entities, trash ....... Admin  (patch, setStatus, remove, restore, purge, create)
@@ -11,9 +11,8 @@
    Reusable table ........ DataTable
    Session timeout ....... Session
 
-   Prototype note: everything is stored in the browser (AdminDB in data.js). A real backend must
-   re-check every permission on the server — hiding a button is never a security control.
-   Laravel mapping: README, section "Admin (roles, audit, trash, settings)".
+   Staff sign-in, roles, staff accounts and the audit log are real (server). Content edits are still
+   kept in the browser (AdminDB in data.js) until the content tables arrive.
    ===================================================================== */
 (function () {
   "use strict";
@@ -34,55 +33,32 @@
   /* ---------------------------------------------------------------
      Roles & permissions
      --------------------------------------------------------------- */
-  const ROLES = {
-    super_admin: { label: "Super admin", badge: "badge-accent", desc: "Full access: content, people, settings, audit log, trash." },
-    editor: { label: "Editor", badge: "badge-neutral", desc: "Creates and publishes content and books. No users, settings or staff." },
-    moderator: { label: "Moderator", badge: "badge-warning", desc: "Reviews comments and reports, warns and suspends listeners." },
-    sheikh: { label: "Sheikh account", badge: "badge-success", desc: "Sees and edits only their own lectures, series, books and stats." },
-  };
-  const PERMS = {
-    super_admin: ["*"],
-    editor: ["content.view", "content.edit", "content.publish", "content.delete", "books.manage", "analytics.view", "trash.restore", "comments.view"],
-    moderator: ["content.view", "comments.view", "comments.moderate", "reports.manage", "users.view", "users.warn", "users.suspend"],
-    sheikh: ["content.view", "content.edit", "content.publish", "books.manage", "analytics.view", "comments.view"],
-  };
-  const PAGE_ACCESS = {
-    dashboard: ["super_admin", "editor", "moderator", "sheikh"],
-    artists: ["super_admin", "editor", "sheikh"], albums: ["super_admin", "editor", "sheikh"], tracks: ["super_admin", "editor", "sheikh"],
-    books: ["super_admin", "editor", "sheikh"], genres: ["super_admin", "editor"], playlists: ["super_admin", "editor"], featured: ["super_admin", "editor"],
-    users: ["super_admin", "moderator"], comments: ["super_admin", "editor", "moderator", "sheikh"], moderation: ["super_admin", "moderator"],
-    reports: ["super_admin", "editor", "sheikh"], downloads: ["super_admin", "editor", "sheikh"],
-    roles: ["super_admin"], audit: ["super_admin"], trash: ["super_admin", "editor"], settings: ["super_admin"],
-  };
-  const SESSION_KEY = "us_admin_session";
-  const seedStaff = () => [
-    { id: "stf-1", name: "Amina Nakato", email: "amina@ugandansheikhs.dev", role: "super_admin", status: "Active", created: "2026-01-12T08:00:00Z" },
-    { id: "stf-2", name: "Yusuf Kato", email: "yusuf@ugandansheikhs.dev", role: "editor", status: "Active", created: "2026-02-03T08:00:00Z" },
-    { id: "stf-3", name: "Mariam Nabirye", email: "mariam@ugandansheikhs.dev", role: "moderator", status: "Active", created: "2026-03-18T08:00:00Z" },
-    { id: "stf-4", name: ARTISTS[0].name, email: "hamza@ugandansheikhs.dev", role: "sheikh", sheikhId: ARTISTS[0].id, status: "Active", created: "2026-04-02T08:00:00Z" },
-    { id: "stf-5", name: ARTISTS[5].name, email: "swiddiq@ugandansheikhs.dev", role: "sheikh", sheikhId: ARTISTS[5].id, status: "Active", created: "2026-04-09T08:00:00Z" },
-  ];
-  function staffList() { const d = db(); if (!d.staff) { d.staff = seedStaff(); save(); } return d.staff; }
-  function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
-  function writeSession(s) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch {} }
+  const BOOT = window.STAFF;                       // printed by layouts/admin for the signed-in person
+  const ROLES = BOOT.roles, PERMS = BOOT.perms, PAGE_ACCESS = BOOT.pages;
+  const LAST_KEY = "us_staff_last";                // last activity, shared between tabs
+  try { localStorage.removeItem("us_admin_session"); } catch {}
+
+  /* JSON calls to the server with the CSRF token. Resolves to { ok, status, data }. */
+  const csrf = () => document.querySelector('meta[name="csrf-token"]');
+  async function AdminApi(method, url, body) {
+    let res;
+    try {
+      res = await fetch(url, { method, credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": csrf().content }, body: body ? JSON.stringify(body) : undefined });
+    } catch { return { ok: false, status: 0, data: { message: "No connection. Please try again." } }; }
+    if (res.status === 401 || res.status === 419) { location.replace("login?expired=1"); return new Promise(() => {}); }
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
 
   const AdminAuth = {
     ROLES, PERMS, PAGE_ACCESS,
-    staff: staffList,
-    session: readSession,
-    me() { const s = readSession(); if (!s) return null; return staffList().find((x) => x.id === s.staffId) || null; },
-    role() { const m = this.me(); return m ? m.role : null; },
-    login(staffId) {
-      const m = staffList().find((x) => x.id === staffId);
-      if (!m || m.status !== "Active") return false;
-      writeSession({ staffId: m.id, at: Date.now(), last: Date.now() });
-      Audit.log({ action: "Signed in", kind: "session", id: m.id, label: m.name, detail: ROLES[m.role].label, silentIfNoSession: true, who: m });
-      return true;
-    },
-    logout(reason) { const m = this.me(); if (m) Audit.log({ action: reason || "Signed out", kind: "session", id: m.id, label: m.name }); try { localStorage.removeItem(SESSION_KEY); } catch {} },
-    can(perm) { const r = this.role(); if (!r) return false; const p = PERMS[r]; return p.includes("*") || p.includes(perm); },
-    canPage(id) { const r = this.role(); return !!r && (!PAGE_ACCESS[id] || PAGE_ACCESS[id].includes(r)); },
-    sheikhScope() { const m = this.me(); return m && m.role === "sheikh" ? m.sheikhId : null; },
+    staff: () => window.STAFF_LIST || [],          // only filled on the Staff & roles page
+    me: () => BOOT.me,
+    role: () => BOOT.me.role,
+    async logout(reason) { await AdminApi("POST", "logout", { reason }); location.replace(reason === "timeout" ? "login?expired=1" : "login"); },
+    can(perm) { const p = PERMS[this.role()] || []; return p.includes("*") || p.includes(perm); },
+    canPage(id) { const r = this.role(); return r === "super_admin" || (PAGE_ACCESS[id] || []).includes(r); },
+    sheikhScope() { const m = this.me(); return m.role === "sheikh" ? m.sheikhId : null; },
     /* does the signed-in person own this row? (only sheikh accounts are limited) */
     owns(kind, row) {
       const sid = this.sheikhScope(); if (!sid || !row) return true;
@@ -134,6 +110,7 @@
     get() {
       const d = SETTING_DEFAULTS(), s = db().settings || {};
       Object.keys(d).forEach((k) => { d[k] = { ...d[k], ...(s[k] || {}) }; });
+      d.security.timeoutMin = BOOT.timeoutMin; d.security.minPassword = BOOT.minPassword;   // set on the server
       return d;
     },
     set(section, patch) {
@@ -151,15 +128,9 @@
      Audit log
      --------------------------------------------------------------- */
   const Audit = {
-    log(e) {
-      const d = db(), who = e.who || AdminAuth.me();
-      const entry = { id: uid("aud"), at: new Date().toISOString(), by: who ? who.name : "System", role: who ? who.role : "", action: e.action, kind: e.kind || "", itemId: e.id || "", label: e.label || "", detail: e.detail || "", undo: e.undo || null };
-      d.audit.unshift(entry);
-      if (d.audit.length > 800) d.audit.length = 800;
-      save();
-      return entry;
-    },
-    list() { return db().audit; },
+    /* The server writes the audit log. Content changes are still browser-only, so they are not recorded yet. */
+    log() {},
+    list: () => window.AUDIT_LOG || [],
   };
 
   /* ---------------------------------------------------------------
@@ -369,6 +340,12 @@
       return r === null || r === false ? null : r;
     },
   };
+
+  /* A new account's password is shown once; the server only keeps its hash. */
+  function showTemporaryPassword(name, email, password) {
+    return Confirm.ask({ title: "Temporary password", confirmText: "Done", tone: "primary",
+      body: `<p>Give this to <strong>${esc(name)}</strong> (${esc(email)}). It is shown only once, and they choose their own at first sign-in.</p><p style="margin-top:10px;font-family:monospace;font-size:17px;user-select:all;word-break:break-all;">${esc(password)}</p>` });
+  }
 
   /* ---------------------------------------------------------------
      Side panel: view / edit one item without leaving the table
@@ -685,16 +662,23 @@
      --------------------------------------------------------------- */
   const Session = {
     start() {
-      const me = AdminAuth.me(); if (!me) return;
-      const touch = (() => { let last = 0; return () => { const n = Date.now(); if (n - last < 4000) return; last = n; const s = readSession(); if (s) { s.last = n; writeSession(s); } }; })();
-      ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach((ev) => document.addEventListener(ev, () => { if (!this._warn) touch(); }, { passive: true }));
+      const now = () => Date.now();
+      const read = () => { try { return Number(localStorage.getItem(LAST_KEY)) || this.last; } catch { return this.last; } };
+      const write = () => { this.last = now(); try { localStorage.setItem(LAST_KEY, String(this.last)); } catch {} };
+      let pinged = now(), touched = 0;
+      this.read = read; this.write = write; write();          // loading a page is activity
+      const touch = () => {
+        if (this._warn || now() - touched < 4000) return;
+        touched = now(); write();
+        if (now() - pinged > 60000) { pinged = now(); AdminApi("POST", "ping"); }
+      };
+      ["mousemove", "keydown", "click", "scroll", "touchstart", "input"].forEach((ev) => document.addEventListener(ev, touch, { passive: true, capture: true }));
       setInterval(() => this.tick(), 1000);
     },
     tick() {
-      const s = readSession(); if (!s) { location.replace(`login?expired=1`); return; }
-      const mins = AdminSettings.get().security.timeoutMin; if (!mins) return;
-      const left = mins * 60 - Math.floor((Date.now() - (s.last || s.at)) / 1000);
-      if (left <= 0) { AdminAuth.logout("Session timed out"); location.replace("login?expired=1"); return; }
+      if (this._out) return;
+      const left = BOOT.timeoutMin * 60 - Math.floor((Date.now() - this.read()) / 1000);
+      if (left <= 0) { this._out = true; AdminAuth.logout("timeout"); return; }
       if (left <= 60) this.warn(left); else if (this._warn) this.unwarn();
     },
     warn(left) {
@@ -702,8 +686,8 @@
         const el = document.createElement("div"); el.className = "confirm-overlay open";
         el.innerHTML = `<div class="confirm-box" role="alertdialog" aria-modal="true"><div class="confirm-icon">${icon("clock")}</div><h3>Still there?</h3><div class="confirm-body">For your security you will be signed out in <strong id="sess-left"></strong> seconds because there has been no activity.</div><div class="confirm-actions"><button class="btn btn-ghost" data-out>Sign out now</button><button class="btn btn-primary" data-stay>Stay signed in</button></div></div>`;
         document.body.appendChild(el); this._warn = el;
-        el.querySelector("[data-stay]").addEventListener("click", () => { const s = readSession(); if (s) { s.last = Date.now(); writeSession(s); } this.unwarn(); });
-        el.querySelector("[data-out]").addEventListener("click", () => { AdminAuth.logout(); location.replace("login"); });
+        el.querySelector("[data-stay]").addEventListener("click", () => { this.write(); AdminApi("POST", "ping"); this.unwarn(); });
+        el.querySelector("[data-out]").addEventListener("click", () => AdminAuth.logout());
       }
       const n = this._warn.querySelector("#sess-left"); if (n) n.textContent = left;
     },
@@ -719,8 +703,7 @@
   const AdminCore = {
     /* called by initAdminPage() in shell.js. Returns false if the page must not render. */
     boot(active) {
-      if (!AdminAuth.me()) { location.replace(`login?next=${encodeURIComponent(location.pathname.split("/").pop() + location.hash)}`); return false; }
-      Admin.autoPurge();
+      Admin.autoPurge();                             // the server has already checked who this is
       return true;
     },
     after(active) {
@@ -842,5 +825,5 @@
     clear(commentId) { const d = db(); d.mod.cleared = d.mod.cleared || {}; d.mod.cleared[commentId] = true; save(); },
   };
 
-  Object.assign(window, { esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
+  Object.assign(window, { esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, AdminApi, showTemporaryPassword, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
 })();

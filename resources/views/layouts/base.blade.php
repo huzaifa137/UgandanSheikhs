@@ -10,6 +10,9 @@
 @stack('styles')
 <script src="{{ asset('js/theme.js') }}"></script>
 <script src="{{ asset('js/busy.js') }}"></script>
+@if (session()->has(\App\Support\StaffSession::ID))
+<script>window.IS_STAFF = true;</script>
+@endif
 @stack('head')
 <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('img/favicon-32.png') }}" />
 <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}" />

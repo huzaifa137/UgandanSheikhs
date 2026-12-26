@@ -137,7 +137,8 @@
       const err = Upload.checkImage(f); if (err) { toast(err, "warning"); e.target.value = ""; return; }
       try { photo = await Upload.imageToDataURL(f, { maxSide: 500 }); $("n-dz-text").textContent = `Photo ready: ${f.name}`; } catch (x) { toast(x.message, "warning"); }
     });
-    $("n-create").addEventListener("click", () => {
+    if (AdminAuth.role() !== "super_admin") $("n-login").closest("label").hidden = true;   // only a super admin creates logins
+    $("n-create").addEventListener("click", async () => {
       const name = $("n-name").value.trim(); $("e-name").textContent = ""; $("e-email").textContent = "";
       if (name.length < 3) { $("e-name").textContent = "Enter the sheikh's full name."; return $("n-name").focus(); }
       const id = Admin.slug(name);
@@ -146,12 +147,17 @@
       if ($("n-login").checked) {
         email = $("n-email").value.trim();
         if (!/^\S+@\S+\.\S+$/.test(email)) { $("e-email").textContent = "Enter a valid email address."; return $("n-email").focus(); }
-        if (AdminAuth.staff().some((s) => s.email.toLowerCase() === email.toLowerCase())) { $("e-email").textContent = "That email already belongs to a staff account."; return $("n-email").focus(); }
+      }
+      let login = null;
+      if (email) {
+        const res = await AdminApi("POST", "staff", { name, email, role: "sheikh", sheikh_ref: id });
+        if (!res.ok) { $("e-email").textContent = res.data.errors?.email?.[0] || res.data.message || "The login could not be created."; return $("n-email").focus(); }
+        login = res.data;
       }
       const a = Admin.create("artist", { id, name, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", city: $("n-city").value.trim() || "Kampala", verified: false, featured: false, img: photo || AVATAR(name, 400), cover: `${ASSET_BASE}img/pattern-cover.svg`, bio: $("n-bio").value.trim() || `Lectures and reminders by ${name} on Islamic knowledge.`, status: $("n-status").value });
-      if (email) { AdminAuth.staff().push({ id: Admin.uid("stf"), name, email, role: "sheikh", sheikhId: id, status: "Active", created: new Date().toISOString() }); AdminDB.save(); Audit.log({ action: "Created staff account", kind: "staff", label: `${name} (Sheikh account)`, detail: email }); }
       closeModals(); photo = null; $("n-name").value = ""; $("n-bio").value = ""; $("n-photo").value = ""; $("n-dz-text").textContent = "Drop a photo or click to choose";
       toast(`${name} added${email ? " with a login" : ""}`, "success"); table.refresh();
+      if (login) showTemporaryPassword(name, login.staff.email, login.password);
     });
     if (location.hash === "#add" && !$("add-btn").hidden) $("add-btn").click();
 

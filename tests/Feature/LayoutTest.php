@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Support\Icons;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class LayoutTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_listener_layout_draws_menus_on_the_server(): void
     {
         $this->get('/')
@@ -23,14 +26,12 @@ class LayoutTest extends TestCase
         $this->get('/admin/login')->assertOk()->assertSee('Sign in to the admin');
     }
 
-    public function test_admin_layout_renders_and_is_hidden_in_production(): void
+    public function test_admin_layout_renders_for_signed_in_staff(): void
     {
-        $this->get('/admin/dashboard')->assertOk()->assertSee('data-page="trash"', false);
-
-        $this->app['env'] = 'production';
-
-        $this->get('/admin/dashboard')->assertNotFound();
-        $this->get('/admin/login')->assertNotFound();
+        $this->asStaff($this->makeStaff())
+            ->get('/admin/dashboard')->assertOk()
+            ->assertSee('data-page="trash"', false)
+            ->assertSee('Change password');
     }
 
     public function test_old_html_addresses_redirect(): void

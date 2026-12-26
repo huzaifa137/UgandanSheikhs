@@ -126,7 +126,7 @@
     const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
     document.getElementById("dash").innerHTML = `
       <div class="dash-head">
-        <div><h2>${greet}, ${CURRENT_USER.name.split(" ")[0]}</h2><p>${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · here is how Ugandan Sheikhs is doing. <span class="sample-tag">Sample data</span></p></div>
+        <div><h2>${greet}, ${escapeHTML(adminMe().name.split(" ")[0])}</h2><p>${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · here is how Ugandan Sheikhs is doing. <span class="sample-tag">Sample data</span></p></div>
         <div class="dash-tools">
           <div class="seg" id="range-seg" role="group" aria-label="Date range">${Object.entries(RANGES).map(([k, v]) => `<button type="button" data-r="${k}" aria-pressed="${k === range}">${k === "12m" ? "12 months" : k.replace("d", " days")}</button>`).join("")}</div>
           <button class="btn btn-secondary btn-sm" id="export-btn">${ICONS.download}<span>Export CSV</span></button>
@@ -321,16 +321,16 @@
     });
     paintMod();
 
-    const book = BOOKS[0], ss = ARTISTS.find((a) => a.id === book.sheikhId);
+    const book = BOOKS[0], ss = book && ARTISTS.find((a) => a.id === book.sheikhId);
     const activity = [
-      ["book", `<strong>${escapeHTML(book.title)}</strong> was linked to ${lecturesOfBook(book).length} lectures`, "18 min ago"],
-      ["upload", `${escapeHTML(TRACKS[0].artist)} published “${escapeHTML(TRACKS[0].title)}”`, "1 h ago"],
-      ["check", `Admin approved 4 pending comments`, "3 h ago"],
-      ["userPlus", `${escapeHTML(ADMIN_USERS[1].name)} registered`, "5 h ago"],
-      ["star", `“${escapeHTML(ALBUMS[0].title)}” was featured on the homepage`, "Yesterday"],
-      ["flag", `A lecture was flagged for review`, "Yesterday"],
-      ["download", `${escapeHTML(ss ? ss.name : "A sheikh")}'s series reached ${fmtCount(book.downloads)} book downloads`, "2 days ago"],
-    ];
+      book && ["book", `<strong>${escapeHTML(book.title)}</strong> was linked to ${lecturesOfBook(book).length} lectures`, "18 min ago"],
+      TRACKS[0] && ["upload", `${escapeHTML(TRACKS[0].artist)} published “${escapeHTML(TRACKS[0].title)}”`, "1 h ago"],
+      AdminAuth.canPage("comments") && ["check", `Admin approved 4 pending comments`, "3 h ago"],
+      AdminAuth.canPage("users") && ADMIN_USERS[1] && ["userPlus", `${escapeHTML(ADMIN_USERS[1].name)} registered`, "5 h ago"],
+      ALBUMS[0] && ["star", `“${escapeHTML(ALBUMS[0].title)}” was featured on the homepage`, "Yesterday"],
+      AdminAuth.canPage("moderation") && ["flag", `A lecture was flagged for review`, "Yesterday"],
+      book && ["download", `${escapeHTML(ss ? ss.name : "A sheikh")}'s series reached ${fmtCount(book.downloads)} book downloads`, "2 days ago"],
+    ].filter(Boolean);
     document.getElementById("feed").innerHTML = activity.map(([ic, tx, tm]) => `<div class="feed-i"><span class="ic">${ICONS[ic]}</span><div class="tx">${tx}<div class="tm">${tm}</div></div></div>`).join("");
 
     document.getElementById("export-btn").addEventListener("click", () => {

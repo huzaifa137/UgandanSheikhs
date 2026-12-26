@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PagesTest extends TestCase
 {
+    use RefreshDatabase;
+
     /** Addresses of every page route (no parameters). */
     private function pages(): array
     {
@@ -22,6 +25,7 @@ class PagesTest extends TestCase
     {
         $pages = $this->pages();
         $this->assertGreaterThanOrEqual(43, count($pages));
+        $this->asStaff($this->makeStaff());
 
         foreach ($pages as $page) {
             $html = $this->get($page)->assertOk()->getContent();
@@ -29,18 +33,18 @@ class PagesTest extends TestCase
         }
     }
 
-    public function test_admin_pages_and_states_are_hidden_in_production(): void
+    public function test_states_is_hidden_and_admin_needs_sign_in_in_production(): void
     {
         $this->app['env'] = 'production';
 
         $this->get('/states')->assertNotFound();
-        $this->get('/admin/users')->assertNotFound();
+        $this->get('/admin/users')->assertRedirect();
         $this->get('/album')->assertOk();
     }
 
     public function test_old_upload_page_goes_to_the_lecture_editor(): void
     {
-        $this->get('/admin/tracks-upload')->assertRedirect('/admin/lecture-editor');
+        $this->asStaff($this->makeStaff())->get('/admin/tracks-upload')->assertRedirect('/admin/lecture-editor');
     }
 
     public function test_no_public_folder_hides_a_page(): void

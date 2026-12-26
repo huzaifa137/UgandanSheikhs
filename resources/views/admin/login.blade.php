@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="{{ asset('css/admin.css') }}" />
 @endpush
 @push('head')
+<meta name="csrf-token" content="{{ csrf_token() }}" />
 <script src="{{ asset('js/password-toggle.js') }}" defer></script>
 @endpush
 
@@ -26,40 +27,33 @@
         <div class="field"><label for="pw">Password</label><input class="input" id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required /><span class="field-hint field-err" id="e-pw"></span></div>
         <button class="btn btn-primary" type="submit" style="width:100%;">Sign in to dashboard</button>
       </form>
-      <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border-subtle);">
-        <div class="small muted" style="margin-bottom:10px;"><strong>Prototype:</strong> there is no password check. Pick a demo account to see that role's admin.</div>
-        <div class="role-cards" id="roles"></div>
-      </div>
     </div>
   </div>
-  <script src="{{ asset('js/data.js') }}"></script>
   <script src="{{ asset('js/icons.js') }}"></script>
-  <script src="{{ asset('js/app.js') }}"></script>
-  <script src="{{ asset('js/admin-core.js') }}"></script>
 @verbatim
 <script>
     const $ = (id) => document.getElementById(id);
     $("admin-lock").innerHTML = ICONS.lock;
+    try { localStorage.removeItem("us_admin_session"); } catch {}
     const qs = new URLSearchParams(location.search);
     if (qs.get("expired")) { $("expired").hidden = false; $("expired").innerHTML = ICONS.clock + "<div>You were signed out because of inactivity. Please sign in again.</div>"; }
-    const next = (qs.get("next") || "dashboard").replace(/[^\w.#-]/g, "") || "dashboard";
-    function go(id) {
-      if (!AdminAuth.login(id)) return toast("That account is disabled", "warning");
-      const m = AdminAuth.me(), page = next.split("#")[0].replace(".html", "");
-      toast(`Signed in as ${m.name}`, "success");
-      setTimeout(() => { location.href = AdminAuth.canPage(page) ? next : "dashboard"; }, 450);
-    }
-    $("login-form").addEventListener("submit", (e) => {
+    const button = $("login-form").querySelector("button");
+    $("login-form").addEventListener("submit", async (e) => {
       e.preventDefault(); $("e-email").textContent = $("e-pw").textContent = "";
-      const email = $("email").value.trim().toLowerCase(), pw = $("pw").value;
+      const email = $("email").value.trim(), pw = $("pw").value;
       if (!/^\S+@\S+\.\S+$/.test(email)) return ($("e-email").textContent = "Enter your email address.");
       if (!pw) return ($("e-pw").textContent = "Enter your password.");
-      const m = AdminAuth.staff().find((s) => s.email.toLowerCase() === email);
-      if (!m) return ($("e-email").textContent = "No staff account uses that email.");
-      go(m.id);
+      Busy.on(button, "Signing in…");
+      let res, data = {};
+      try {
+        res = await fetch("login", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ email, password: pw, next: qs.get("next") || "" }) });
+        data = await res.json().catch(() => ({}));
+      } catch { Busy.off(button); return ($("e-email").textContent = "No connection. Please try again."); }
+      if (res.ok) return location.replace(data.redirect);
+      if (res.status === 419) return location.reload();     // the page was open too long
+      Busy.off(button);
+      $("e-email").textContent = res.status === 429 ? "Too many attempts. Wait a minute and try again." : (data.errors?.email?.[0] || "Sign-in failed. Please try again.");
     });
-    $("roles").innerHTML = AdminAuth.staff().filter((s) => s.status === "Active").map((s) => `<button type="button" class="role-card" data-id="${s.id}"><img class="avatar-sm" src="${AVATAR(s.name, 80)}" alt="" /><span><b>${escapeHTML(s.name)}</b><span>${escapeHTML(ROLES[s.role].label)} · ${escapeHTML(ROLES[s.role].desc)}</span></span></button>`).join("");
-    $("roles").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) go(b.dataset.id); });
   </script>
 @endverbatim
 @endsection

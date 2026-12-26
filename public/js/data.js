@@ -590,7 +590,6 @@ const ADMIN_DEFAULTS = () => ({
   filters: {},                                                                    // saved table views
   settings: {},                                                                   // see AdminSettings in admin-core.js
   mod: { banned: [], warnings: [], decisions: [], reports: {} },                  // moderation centre
-  staff: null,                                                                    // staff accounts (seeded on first use)
   schedules: [],                                                                  // scheduled e-mail summaries
   featured: null,                                                                 // curated homepage lists (admin/featured)
 });
@@ -665,7 +664,7 @@ const AdminDB = {
   const m = s.maintenance;
   if (m && m.on) {
     let bypass = false;
-    try { bypass = !!(m.allowAdmins && JSON.parse(localStorage.getItem("us_admin_session") || "null")); } catch {}
+    bypass = !!(m.allowAdmins && window.IS_STAFF);
     if (!bypass) document.addEventListener("DOMContentLoaded", () => {
       const box = document.createElement("div");
       box.setAttribute("role", "alert");

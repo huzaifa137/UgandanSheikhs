@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\StaffController;
 use App\Http\Middleware\LocalOnly;
+use App\Support\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -22,18 +25,33 @@ foreach (['register', 'forgot-password', 'reset-password', 'verify-email'] as $p
 // Design reference sheet: development machines only.
 Route::view('states', 'states')->middleware(LocalOnly::class)->name('states');
 
-Route::prefix('admin')->name('admin.')->middleware(LocalOnly::class)->group(function () {
-    Route::view('login', 'admin.login')->name('login');
+Route::redirect('admin', 'admin/dashboard');
 
-    foreach ([
-        'dashboard', 'artists', 'albums', 'tracks', 'lecture-editor', 'books', 'genres', 'playlists', 'featured',
-        'users', 'comments', 'moderation', 'reports', 'downloads', 'roles', 'audit', 'trash', 'settings',
-    ] as $page) {
-        Route::view($page, "admin.$page")->name($page);
-    }
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::get('login', [AuthController::class, 'show'])->name('login');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.attempt');
 
-    // The upload page became the lecture editor.
-    Route::get('tracks-upload', fn () => redirect()->route('admin.lecture-editor'));
+    Route::middleware('staff')->group(function () {
+        Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+        Route::post('ping', [AuthController::class, 'ping'])->name('ping');
+        Route::get('password', [AuthController::class, 'password'])->name('password');
+        Route::post('password', [AuthController::class, 'updatePassword'])->middleware('throttle:6,1')->name('password.update');
+
+        // Who may open each page: App\Support\Permissions.
+        foreach (array_keys(Permissions::PAGES) as $page) {
+            Route::view($page, "admin.$page")->middleware("staff.page:$page")->name($page);
+        }
+
+        // The upload page became the lecture editor.
+        Route::get('tracks-upload', fn () => redirect()->route('admin.lecture-editor'));
+
+        Route::middleware('staff.page:roles')->prefix('staff')->name('staff.')->group(function () {
+            Route::post('/', [StaffController::class, 'store'])->name('store');
+            Route::put('{staff}', [StaffController::class, 'update'])->name('update');
+            Route::delete('{staff}', [StaffController::class, 'destroy'])->name('destroy');
+            Route::post('{staff}/password', [StaffController::class, 'resetPassword'])->name('reset');
+        });
+    });
 });
 
 // Old "page.html" links (the JavaScript still builds some) go to the clean address.

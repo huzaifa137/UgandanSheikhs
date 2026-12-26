@@ -49,7 +49,7 @@
         <div class="nav-group-label" style="padding:6px 10px;"><span data-admin-name></span> <span class="role-pill" style="margin-left:6px;" data-admin-role></span></div>
         <a class="menu-item" data-can="settings" href="{{ url('admin/settings') }}">@icon('settings')Settings</a>
         <a class="menu-item" href="{{ url('/') }}" target="_blank" rel="noopener">@icon('eye')View listener site</a>
-        <div id="admin-role-switch"></div>
+        <a class="menu-item" href="{{ url('admin/password') }}">@icon('lock')Change password</a>
         <div class="menu-divider"></div>
         <a class="menu-item danger" href="{{ url('admin/login') }}" data-admin-logout>@icon('logout')Sign out</a>
       </div>

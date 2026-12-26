@@ -118,18 +118,18 @@
 
             <section class="settings-section" data-section="security">
               <h2>Security &amp; trash</h2><p class="desc">Protect the admin and decide how long deleted items are kept.</p>
-              <div class="setting-row"><div><div class="label">Sign out after inactivity</div><div class="desc">Staff get a warning one minute before being signed out.</div></div><select class="select" id="s-timeout"><option value="0">Never</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></div>
+              <div class="setting-row"><div><div class="label">Sign out after inactivity</div><div class="desc">Staff get a warning one minute before being signed out. Set on the server.</div></div><select class="select" id="s-timeout" disabled><option value="0">Never</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></div>
               <div class="setting-row"><div><div class="label">Keep deleted items for</div><div class="desc">After this time the trash deletes them for good.</div></div><select class="select" id="s-trash"><option value="0">Until emptied by hand</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></div>
               <div class="setting-row"><div><div class="label">Ask before destructive actions</div><div class="desc">Confirmation dialogs for delete, unpublish and suspend. Large bulk deletes always ask you to type a word.</div></div><button type="button" class="switch" id="s-confirm" role="switch" aria-label="Ask before destructive actions"></button></div>
-              <div class="setting-row"><div><div class="label">Minimum password length</div><div class="desc">For staff accounts.</div></div><input class="input" type="number" id="s-pass" min="8" max="64" style="width:100px;" aria-label="Minimum password length" /></div>
+              <div class="setting-row"><div><div class="label">Minimum password length</div><div class="desc">For staff accounts. Set on the server.</div></div><input class="input" type="number" id="s-pass" disabled min="8" max="64" style="width:100px;" aria-label="Minimum password length" /></div>
               <div class="save-bar"><button class="btn btn-primary" id="s-save">Save security settings</button></div>
             </section>
 
             <section class="settings-section" data-section="data">
               <h2>Backup &amp; reset</h2><p class="desc">The prototype keeps admin changes in this browser. Download a copy, restore one, or start again.</p>
-              <div class="a-card"><h3>Download a backup</h3><p class="desc">Everything the admin changed: edits, new items, drafts, settings, staff, audit log and moderation records. Uploaded PDFs are not included.</p><button class="btn btn-secondary" id="d-export">Download backup (.json)</button></div>
+              <div class="a-card"><h3>Download a backup</h3><p class="desc">Everything the admin changed: edits, new items, drafts, settings and moderation records. Staff accounts and the audit log are on the server and not included. Uploaded PDFs are not included.</p><button class="btn btn-secondary" id="d-export">Download backup (.json)</button></div>
               <div class="a-card"><h3>Restore a backup</h3><p class="desc">Replaces the current admin data with the file's contents.</p><label class="btn btn-secondary" style="cursor:pointer;">Choose backup file<input type="file" id="d-import" accept="application/json,.json" hidden /></label></div>
-              <div class="a-card"><h3 style="color:var(--error);">Reset the admin to the demo data</h3><p class="desc">Removes every admin change, including new lectures and books, settings and the audit log. Staff accounts return to the five demo accounts.</p><button class="btn btn-danger" id="d-reset">Reset admin data</button></div>
+              <div class="a-card"><h3 style="color:var(--error);">Reset the admin to the demo data</h3><p class="desc">Removes every content change made in this browser, including new lectures and books and settings. Staff accounts and the audit log stay.</p><button class="btn btn-danger" id="d-reset">Reset admin data</button></div>
             </section>
           </div>
         </div>
@@ -222,7 +222,7 @@
 
     /* ---- security ---- */
     function paintSec() { const s = S().security; $("s-timeout").value = String(s.timeoutMin); $("s-trash").value = String(s.trashDays); sw("s-confirm", s.confirmDestructive); $("s-pass").value = s.minPassword; }
-    $("s-save").addEventListener("click", () => { const p = Number($("s-pass").value); if (!(p >= 8 && p <= 64)) return toast("Password length must be 8 to 64", "warning"); AdminSettings.set("security", { timeoutMin: Number($("s-timeout").value), trashDays: Number($("s-trash").value), confirmDestructive: swOn("s-confirm"), minPassword: p }); log("Security", `timeout ${$("s-timeout").value} min, trash ${$("s-trash").value} days`); toast("Security settings saved", "success"); });
+    $("s-save").addEventListener("click", () => { AdminSettings.set("security", { trashDays: Number($("s-trash").value), confirmDestructive: swOn("s-confirm") }); log("Security", `trash ${$("s-trash").value} days`); toast("Security settings saved", "success"); });
 
     /* ---- backup & reset ---- */
     $("d-export").addEventListener("click", () => { const o = AdminDB.get(); adminDownload(`ugandan-sheikhs-admin-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ admin: o, books: BookAdminStore.get() }, null, 2), "application/json"); Audit.log({ action: "Exported", kind: "export", label: "Admin backup" }); toast("Backup downloaded", "success"); });
@@ -233,7 +233,7 @@
         AdminDB._o = { ...AdminDB.get(), ...j.admin }; AdminDB.save(); if (j.books) { BookAdminStore._o = j.books; BookAdminStore.save(); } Audit.log({ action: "Restored a backup", kind: "export", label: f.name }); toast("Backup restored. Reloading…", "success"); setTimeout(() => location.reload(), 700);
       } catch { toast("That file isn't a valid backup", "warning"); } e.target.value = "";
     });
-    $("d-reset").addEventListener("click", async () => { if (await Confirm.ask({ title: "Reset all admin data?", body: "Edits, new lectures and books, settings, staff and the audit log are removed. You stay signed in as a super admin.", confirmText: "Reset everything", tone: "danger", typeText: "RESET" })) { AdminDB.reset(); BookAdminStore.reset(); try { localStorage.setItem("us_admin_session", JSON.stringify({ staffId: "stf-1", at: Date.now(), last: Date.now() })); } catch {} toast("Reset. Reloading…", "warning"); setTimeout(() => location.reload(), 700); } });
+    $("d-reset").addEventListener("click", async () => { if (await Confirm.ask({ title: "Reset all admin data?", body: "Content edits, new lectures and books and settings made in this browser are removed.", confirmText: "Reset everything", tone: "danger", typeText: "RESET" })) { AdminDB.reset(); BookAdminStore.reset(); toast("Reset. Reloading…", "warning"); setTimeout(() => location.reload(), 700); } });
 
     paintBranding(); paintUploads(); paintAudio(); paintMail(); paintMaint(); paintSec();
 

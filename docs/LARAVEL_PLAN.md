@@ -66,7 +66,7 @@ menu, mini player and footer scripts are the shared bottom parts.
 - Admin routes work only on a local machine until patch 4.
 **Done when:** every page opens without errors.
 
-### 4. Staff logins and roles
+### 4. Staff logins and roles: done 2026-12-26
 `staff` table, admin sign-in and sign-out, change password, `StaffAuth` middleware, permission class, Staff & roles page,
 audit log, `StaffSeeder` (test accounts above), `php artisan staff:create` for the first super admin. Demo accounts and "Preview as another role" removed.
 **Done when:** no admin page or action works without signing in with the right role.

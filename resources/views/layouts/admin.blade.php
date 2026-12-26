@@ -4,6 +4,9 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin.css') }}" />
 @endpush
+@push('head')
+<meta name="csrf-token" content="{{ csrf_token() }}" />
+@endpush
 
 @section('body')
   <div class="admin-shell">
@@ -16,6 +19,7 @@
 
   @stack('modals')
 
+  <script>window.STAFF = {{ Illuminate\Support\Js::from($staffBoot) }};</script>
   <script src="{{ asset('js/data.js') }}"></script>
   <script src="{{ asset('js/icons.js') }}"></script>
   <script src="{{ asset('js/shell.js') }}"></script>

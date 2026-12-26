@@ -13,6 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Global, so error pages (including unknown addresses) get the headers too.
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->alias([
+            'staff' => \App\Http\Middleware\StaffAuth::class,
+            'staff.page' => \App\Http\Middleware\StaffPage::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
