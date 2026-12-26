@@ -10,7 +10,7 @@ class FoundationTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee('Laravel foundation is ready')
+            ->assertSee('Featured Sheikhs')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
     }

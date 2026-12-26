@@ -1,0 +1,1 @@
+<span class="logo-mark"><img class="logo-blue" src="{{ asset('img/logo-mark-blue.png') }}" alt="" width="36" height="36" /><img class="logo-green" src="{{ asset('img/logo-mark-green.png') }}" alt="" width="36" height="36" /></span>

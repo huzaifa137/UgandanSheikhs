@@ -1,0 +1,24 @@
+{{-- Listener pages. Pass ['active' => 'home'] to highlight the menu. --}}
+@extends('layouts.base')
+
+@section('body')
+  <div class="app-shell">
+    @include('partials.listener.sidebar')
+    <div class="main">
+      @include('partials.listener.topbar')
+      <main class="content" id="content">
+@yield('content')
+      </main>
+    </div>
+  </div>
+
+  @include('partials.listener.player')
+  @include('partials.listener.mobile-nav')
+  @include('partials.listener.overlays')
+
+  <script src="{{ asset('js/data.js') }}"></script>
+  <script src="{{ asset('js/icons.js') }}"></script>
+  <script src="{{ asset('js/shell.js') }}"></script>
+  <script src="{{ asset('js/app.js') }}"></script>
+  @stack('scripts')
+@endsection
