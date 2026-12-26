@@ -298,7 +298,7 @@ const BOOKS = [
     pages: 292,                 // pages in the PDF file
     pageOffset: 2,              // PDF page = printed page + 2
     fileSize: 4528715,          // bytes
-    file: `${ASSET_BASE}books/bidayat-al-mutafaqqih.pdf`,
+    file: `${ASSET_BASE}files/books/bidayat-al-mutafaqqih.pdf`,
     cover: `${ASSET_BASE}img/books/bidayat-al-mutafaqqih.jpg`,
     scanned: true,              // images only, so no in-book text search yet (needs OCR, see README)
     sheikhId: "ssenjala",
@@ -454,7 +454,7 @@ const PLAYLISTS = PLAYLIST_NAMES.map((p, i) => ({
 }));
 
 /* Collections come in two kinds:
-   - official: created by admins (admin/playlists.html), public to every listener.
+   - official: created by admins (admin/playlists), public to every listener.
    - personal: created by a listener for themselves, visible ONLY to that listener. They never appear
      in Home, Search, sheikh pages or profiles of other people, and admins only see an aggregate count.
    In Laravel: collections.kind + collections.user_id, and a policy that scopes every query. */
@@ -536,7 +536,7 @@ const STATE = {
    Books: admin overrides
    The admin Books page edits links in the browser (localStorage "us_book_admin") because this prototype
    has no database. This block applies those edits to the demo data on every page load, so a change made
-   in admin/books.html shows up on the series, lecture, book and reader pages.
+   in admin/books shows up on the series, lecture, book and reader pages.
    Laravel: the same shape comes from the database instead (see README, section "Books").
    Shape: { links: { <lectureId>: { bookId, from, to, sync: [{ t, page }] } | null },
             seriesBooks: { <seriesId>: [bookId] }, books: { <bookId>: { downloadable, status, featured } } }
@@ -592,7 +592,7 @@ const ADMIN_DEFAULTS = () => ({
   mod: { banned: [], warnings: [], decisions: [], reports: {} },                  // moderation centre
   staff: null,                                                                    // staff accounts (seeded on first use)
   schedules: [],                                                                  // scheduled e-mail summaries
-  featured: null,                                                                 // curated homepage lists (admin/featured.html)
+  featured: null,                                                                 // curated homepage lists (admin/featured)
 });
 const AdminDB = {
   _o: null,
@@ -705,7 +705,7 @@ const BookFiles = {
   },
 };
 
-/* Curated homepage lists. admin/featured.html saves ids; the listener home asks for them here.
+/* Curated homepage lists. admin/featured saves ids; the listener home asks for them here.
    `fallback` is what the page showed before an admin curated anything. */
 function featuredList(name, fallback) {
   const f = AdminDB.get().featured;

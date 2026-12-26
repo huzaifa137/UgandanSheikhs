@@ -24,13 +24,13 @@
     const hash = (str) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
     const DOW = [0.86, 0.95, 0.97, 1.0, 1.04, 1.38, 1.02];   // Sun..Sat — Friday (Jumu'ah) peaks
     const METRICS = {
-      streams:       { label: "Streams",           icon: "headphones", href: "tracks.html",    base: 9200, trend: 0.004, fmt: fmtCount },
-      downloads:     { label: "Downloads",         icon: "download",   href: "downloads.html", base: 1450, trend: 0.003, fmt: fmtCount },
-      newUsers:      { label: "New listeners",     icon: "userPlus",   href: "users.html",     base: 74,   trend: 0.005, fmt: fmtCount },
-      active:        { label: "Active listeners",  icon: "users",      href: "users.html",     base: 2150, trend: 0.003, fmt: fmtCount },
-      bookReads:     { label: "Book sessions",     icon: "book",       href: "books.html",     base: 410,  trend: 0.009, fmt: fmtCount },
-      bookDownloads: { label: "Book downloads",    icon: "file",       href: "books.html",     base: 96,   trend: 0.008, fmt: fmtCount },
-      comments:      { label: "Comments",          icon: "message",    href: "comments.html",  base: 47,   trend: 0.002, fmt: fmtCount },
+      streams:       { label: "Streams",           icon: "headphones", href: "tracks",    base: 9200, trend: 0.004, fmt: fmtCount },
+      downloads:     { label: "Downloads",         icon: "download",   href: "downloads", base: 1450, trend: 0.003, fmt: fmtCount },
+      newUsers:      { label: "New listeners",     icon: "userPlus",   href: "users",     base: 74,   trend: 0.005, fmt: fmtCount },
+      active:        { label: "Active listeners",  icon: "users",      href: "users",     base: 2150, trend: 0.003, fmt: fmtCount },
+      bookReads:     { label: "Book sessions",     icon: "book",       href: "books",     base: 410,  trend: 0.009, fmt: fmtCount },
+      bookDownloads: { label: "Book downloads",    icon: "file",       href: "books",     base: 96,   trend: 0.008, fmt: fmtCount },
+      comments:      { label: "Comments",          icon: "message",    href: "comments",  base: 47,   trend: 0.002, fmt: fmtCount },
     };
     function series(key, r, period /* 0 = current, 1 = previous */) {
       const m = METRICS[key], cfg = RANGES[r], rand = rng(hash(key + r) + period * 977);
@@ -153,7 +153,7 @@
       </div>
 
       <div class="panel" style="margin-bottom:16px;">
-        <div class="panel-head"><div><h3>Books</h3><div class="sub">How each book is being read and taught</div></div><a class="btn btn-secondary btn-sm" href="books.html">Manage books</a></div>
+        <div class="panel-head"><div><h3>Books</h3><div class="sub">How each book is being read and taught</div></div><a class="btn btn-secondary btn-sm" href="books">Manage books</a></div>
         <div class="scroll-x"><table class="dash-table" id="books-perf"></table></div>
       </div>
 
@@ -186,7 +186,7 @@
       </div>
 
       <div class="dash-row r-2">
-        <div class="panel"><div class="panel-head"><h3>Moderation queue</h3><a class="btn btn-ghost btn-sm" href="moderation.html">Open moderation</a></div><div id="mod"></div></div>
+        <div class="panel"><div class="panel-head"><h3>Moderation queue</h3><a class="btn btn-ghost btn-sm" href="moderation">Open moderation</a></div><div id="mod"></div></div>
         <div class="panel"><div class="panel-head"><h3>Recent activity</h3></div><div class="feed" id="feed"></div></div>
       </div>
     `;
@@ -205,7 +205,7 @@
       document.getElementById("kpis").innerHTML = order.map((k) => {
         const m = METRICS[k], ch = pctChange(per(k), perPrev(k)), up = ch >= 0;
         return `<a class="kpi" href="${m.href}"><div class="l">${ICONS[m.icon]}${m.label}${k === "active" ? " (avg/day)" : ""}</div><div class="v">${m.fmt(per(k))}</div><div class="d ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(ch).toFixed(1)}% <small>vs previous ${cfg.unit === "day" ? cfg.n + " days" : "12 months"}</small></div>${sparkline(cur[k], up)}</a>`;
-      }).join("") + `<a class="kpi" href="downloads.html"><div class="l">${ICONS.cloudOff}Storage</div><div class="v">412 GB</div><div class="d" style="color:var(--text-secondary);">41% of 1 TB used</div><div class="mini-bar" style="margin-top:20px;"><i style="width:41%;background:var(--accent-2);"></i></div></a>`;
+      }).join("") + `<a class="kpi" href="downloads"><div class="l">${ICONS.cloudOff}Storage</div><div class="v">412 GB</div><div class="d" style="color:var(--text-secondary);">41% of 1 TB used</div><div class="mini-bar" style="margin-top:20px;"><i style="width:41%;background:var(--accent-2);"></i></div></a>`;
 
       // main trend chart with toggles
       const lines = [{ key: "streams", name: "Streams", color: COLORS.streams, values: cur.streams }, { key: "downloads", name: "Downloads", color: COLORS.downloads, values: cur.downloads }, { key: "bookReads", name: "Book sessions", color: COLORS.books, values: cur.bookReads }];
@@ -242,7 +242,7 @@
       const kind = document.querySelector("#tl-seg [aria-pressed=true]").dataset.k;
       const top = [...TRACKS].sort((a, z) => z[kind] - a[kind]).slice(0, 7), topMax = top[0][kind];
       document.getElementById("top-lectures").innerHTML = `<thead><tr><th>Lecture</th><th class="num">${kind === "plays" ? "Streams" : "Downloads"}</th><th style="width:90px"></th></tr></thead><tbody>${top.map((t) => `
-        <tr><td><div class="who"><img src="${t.art}" alt="" /><div class="n"><a href="../track.html?id=${t.id}">${escapeHTML(t.title)}</a><small>${escapeHTML(t.artist)}${t.bookRef ? ` · ${pagesLabel(t.bookRef.from, t.bookRef.to)}` : ""}</small></div></div></td>
+        <tr><td><div class="who"><img src="${t.art}" alt="" /><div class="n"><a href="../track?id=${t.id}">${escapeHTML(t.title)}</a><small>${escapeHTML(t.artist)}${t.bookRef ? ` · ${pagesLabel(t.bookRef.from, t.bookRef.to)}` : ""}</small></div></div></td>
         <td class="num">${fmtCount(Math.round(t[kind] * scale))}</td><td><div class="mini-bar"><i style="width:${(t[kind] / topMax) * 100}%"></i></div></td></tr>`).join("")}</tbody>`;
 
       const sheikhs = ARTISTS.map((a) => { const ts = TRACKS.filter((t) => t.artistId === a.id); return { a, plays: sum(ts.map((t) => t.plays)), n: ts.length, books: booksOfSheikh(a.id).length }; }).sort((x, y) => y.plays - x.plays).slice(0, 7);
@@ -252,12 +252,12 @@
       const bscale = sum(cur.bookReads) / 1200;
       document.getElementById("books-perf").innerHTML = `<thead><tr><th>Book</th><th>Sheikh</th><th class="num">Sessions</th><th class="num">Downloads</th><th>Avg. completion</th><th class="num">Lectures linked</th><th>Status</th><th></th></tr></thead><tbody>${BOOKS.map((b) => {
         const comp = 38 + (hash(b.id) % 35), linked = lecturesOfBook(b).length, sh = ARTISTS.find((a) => a.id === b.sheikhId);
-        return `<tr><td><div class="who"><img src="${b.cover}" alt="" style="width:30px;height:40px;" /><div class="n"><a href="../book.html?id=${b.id}">${escapeHTML(b.title)}</a><small class="ar" lang="ar" style="direction:ltr;text-align:left;">${b.titleAr}</small></div></div></td>
+        return `<tr><td><div class="who"><img src="${b.cover}" alt="" style="width:30px;height:40px;" /><div class="n"><a href="../book?id=${b.id}">${escapeHTML(b.title)}</a><small class="ar" lang="ar" style="direction:ltr;text-align:left;">${b.titleAr}</small></div></div></td>
           <td>${escapeHTML(sh ? sh.name : "—")}</td><td class="num">${fmtCount(Math.round(b.readers * bscale / 8))}</td><td class="num">${b.downloadable ? fmtCount(Math.round(b.downloads * bscale / 8)) : "—"}</td>
           <td><div style="display:flex;gap:8px;align-items:center;"><div class="mini-bar"><i style="width:${comp}%"></i></div><span style="font-size:12px;color:var(--text-secondary)">${comp}%</span></div></td>
-          <td class="num">${linked || `<a href="books.html#mapper" style="color:var(--warning)">None</a>`}</td>
+          <td class="num">${linked || `<a href="books#mapper" style="color:var(--warning)">None</a>`}</td>
           <td><span class="badge ${b.status === "Published" ? "badge-success" : "badge-neutral"}">${b.status}</span>${b.downloadable ? "" : ` <span class="badge badge-warning">Online only</span>`}</td>
-          <td><a class="btn btn-ghost btn-sm" href="books.html#mapper">Map lectures</a></td></tr>`;
+          <td><a class="btn btn-ghost btn-sm" href="books#mapper">Map lectures</a></td></tr>`;
       }).join("")}</tbody>`;
     }
     document.getElementById("tl-seg").addEventListener("click", (e) => {
@@ -274,13 +274,13 @@
       const q = adminQueues();
       const pageOf = (h) => h.split("?")[0].split("#")[0].replace(".html", "");
       const items = [
-        q.moderation && { n: q.moderation, t: "Items in the moderation queue", s: "Comments and listener reports", href: "moderation.html", cls: "bad", icon: "flag" },
-        q.draftLectures && { n: q.draftLectures, t: "Lectures that are drafts or scheduled", s: "Not visible to listeners yet", href: "tracks.html?status=Draft", cls: "info", icon: "layers" },
-        q.draftBooks && { n: q.draftBooks, t: "Books still in draft", s: "Not visible to listeners", href: "books.html", cls: "info", icon: "book" },
-        q.unmappedBooks && { n: q.unmappedBooks, t: "Books with no lectures linked", s: "Follow-along is off for them", href: "books.html#mapper", cls: "info", icon: "headphones" },
-        q.orphanLectures && { n: q.orphanLectures, t: "Lectures not in any series", s: "Harder for listeners to find", href: "tracks.html", cls: "", icon: "layers" },
-        q.emptySeries && { n: q.emptySeries, t: "Series with no lectures", s: "Visible but empty", href: "albums.html", cls: "", icon: "disc" },
-        q.suspended && { n: q.suspended, t: "Suspended accounts", s: "Check if any should return", href: "users.html", cls: "info", icon: "users" },
+        q.moderation && { n: q.moderation, t: "Items in the moderation queue", s: "Comments and listener reports", href: "moderation", cls: "bad", icon: "flag" },
+        q.draftLectures && { n: q.draftLectures, t: "Lectures that are drafts or scheduled", s: "Not visible to listeners yet", href: "tracks?status=Draft", cls: "info", icon: "layers" },
+        q.draftBooks && { n: q.draftBooks, t: "Books still in draft", s: "Not visible to listeners", href: "books", cls: "info", icon: "book" },
+        q.unmappedBooks && { n: q.unmappedBooks, t: "Books with no lectures linked", s: "Follow-along is off for them", href: "books#mapper", cls: "info", icon: "headphones" },
+        q.orphanLectures && { n: q.orphanLectures, t: "Lectures not in any series", s: "Harder for listeners to find", href: "tracks", cls: "", icon: "layers" },
+        q.emptySeries && { n: q.emptySeries, t: "Series with no lectures", s: "Visible but empty", href: "albums", cls: "", icon: "disc" },
+        q.suspended && { n: q.suspended, t: "Suspended accounts", s: "Check if any should return", href: "users", cls: "info", icon: "users" },
       ].filter(Boolean).filter((i) => AdminAuth.canPage(pageOf(i.href)));
       document.getElementById("attn-sub").textContent = items.length ? `${items.length} item${items.length === 1 ? "" : "s"}` : "";
       document.getElementById("attn").innerHTML = items.length

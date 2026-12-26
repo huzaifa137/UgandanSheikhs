@@ -14,6 +14,8 @@
     </div>
   </div>
 
+  @stack('modals')
+
   <script src="{{ asset('js/data.js') }}"></script>
   <script src="{{ asset('js/icons.js') }}"></script>
   <script src="{{ asset('js/shell.js') }}"></script>

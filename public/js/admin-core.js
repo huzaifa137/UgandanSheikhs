@@ -691,10 +691,10 @@
       setInterval(() => this.tick(), 1000);
     },
     tick() {
-      const s = readSession(); if (!s) { location.replace(`login.html?expired=1`); return; }
+      const s = readSession(); if (!s) { location.replace(`login?expired=1`); return; }
       const mins = AdminSettings.get().security.timeoutMin; if (!mins) return;
       const left = mins * 60 - Math.floor((Date.now() - (s.last || s.at)) / 1000);
-      if (left <= 0) { AdminAuth.logout("Session timed out"); location.replace("login.html?expired=1"); return; }
+      if (left <= 0) { AdminAuth.logout("Session timed out"); location.replace("login?expired=1"); return; }
       if (left <= 60) this.warn(left); else if (this._warn) this.unwarn();
     },
     warn(left) {
@@ -703,7 +703,7 @@
         el.innerHTML = `<div class="confirm-box" role="alertdialog" aria-modal="true"><div class="confirm-icon">${icon("clock")}</div><h3>Still there?</h3><div class="confirm-body">For your security you will be signed out in <strong id="sess-left"></strong> seconds because there has been no activity.</div><div class="confirm-actions"><button class="btn btn-ghost" data-out>Sign out now</button><button class="btn btn-primary" data-stay>Stay signed in</button></div></div>`;
         document.body.appendChild(el); this._warn = el;
         el.querySelector("[data-stay]").addEventListener("click", () => { const s = readSession(); if (s) { s.last = Date.now(); writeSession(s); } this.unwarn(); });
-        el.querySelector("[data-out]").addEventListener("click", () => { AdminAuth.logout(); location.replace("login.html"); });
+        el.querySelector("[data-out]").addEventListener("click", () => { AdminAuth.logout(); location.replace("login"); });
       }
       const n = this._warn.querySelector("#sess-left"); if (n) n.textContent = left;
     },
@@ -713,13 +713,13 @@
   function noAccess(active) {
     const main = document.querySelector(".admin-content"); if (!main) return;
     const m = AdminAuth.me();
-    main.innerHTML = `<div class="empty-state" style="margin-top:60px;"><div class="icon-wrap">${icon("lock")}</div><h3>You don't have access to this page</h3><p>${esc(m ? ROLES[m.role].label : "This account")} can't open it. Ask a super admin if you need access.</p><a class="btn btn-primary" href="dashboard.html" style="margin-top:14px;">Back to dashboard</a></div>`;
+    main.innerHTML = `<div class="empty-state" style="margin-top:60px;"><div class="icon-wrap">${icon("lock")}</div><h3>You don't have access to this page</h3><p>${esc(m ? ROLES[m.role].label : "This account")} can't open it. Ask a super admin if you need access.</p><a class="btn btn-primary" href="dashboard" style="margin-top:14px;">Back to dashboard</a></div>`;
   }
 
   const AdminCore = {
     /* called by initAdminPage() in shell.js. Returns false if the page must not render. */
     boot(active) {
-      if (!AdminAuth.me()) { location.replace(`login.html?next=${encodeURIComponent(location.pathname.split("/").pop() + location.hash)}`); return false; }
+      if (!AdminAuth.me()) { location.replace(`login?next=${encodeURIComponent(location.pathname.split("/").pop() + location.hash)}`); return false; }
       Admin.autoPurge();
       return true;
     },
@@ -727,7 +727,7 @@
       Session.start();
       if (!AdminAuth.canPage(active)) noAccess(active);
       const m = AdminSettings.get().maintenance;
-      if (m.on) { const b = document.createElement("a"); b.className = "maint-banner"; b.href = "settings.html#maintenance"; b.innerHTML = `${icon("alertTriangle")}<span>Maintenance mode is ON. Listeners see a “back soon” page.</span>`; document.querySelector(".admin-main")?.prepend(b); }
+      if (m.on) { const b = document.createElement("a"); b.className = "maint-banner"; b.href = "settings#maintenance"; b.innerHTML = `${icon("alertTriangle")}<span>Maintenance mode is ON. Listeners see a “back soon” page.</span>`; document.querySelector(".admin-main")?.prepend(b); }
     },
     blocked(active) { return !AdminAuth.canPage(active); },
   };

@@ -26,4 +26,5 @@
       </div>
     </div>
   </div>
+  @stack('scripts')
 @endsection

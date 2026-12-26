@@ -42,12 +42,12 @@
     $("admin-lock").innerHTML = ICONS.lock;
     const qs = new URLSearchParams(location.search);
     if (qs.get("expired")) { $("expired").hidden = false; $("expired").innerHTML = ICONS.clock + "<div>You were signed out because of inactivity. Please sign in again.</div>"; }
-    const next = (qs.get("next") || "dashboard.html").replace(/[^\w.#-]/g, "") || "dashboard.html";
+    const next = (qs.get("next") || "dashboard").replace(/[^\w.#-]/g, "") || "dashboard";
     function go(id) {
       if (!AdminAuth.login(id)) return toast("That account is disabled", "warning");
       const m = AdminAuth.me(), page = next.split("#")[0].replace(".html", "");
       toast(`Signed in as ${m.name}`, "success");
-      setTimeout(() => { location.href = AdminAuth.canPage(page) ? next : "dashboard.html"; }, 450);
+      setTimeout(() => { location.href = AdminAuth.canPage(page) ? next : "dashboard"; }, 450);
     }
     $("login-form").addEventListener("submit", (e) => {
       e.preventDefault(); $("e-email").textContent = $("e-pw").textContent = "";

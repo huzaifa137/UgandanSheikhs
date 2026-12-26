@@ -128,7 +128,7 @@
                     document.getElementById("hero-title").textContent = f.title;
                     document.getElementById("hero-sheikh").textContent = sh.name;
                     document.getElementById("hero-desc").textContent = f.description;
-                    document.getElementById("hero-view").href = "album.html?id=" + f.id;
+                    document.getElementById("hero-view").href = "album?id=" + f.id;
                     const img = document.getElementById("hero-img");
                     img.src = sh.img; img.alt = sh.name;
                     hero.classList.remove("is-swapping");
@@ -214,7 +214,7 @@
 
         document.getElementById("featured-artists-rail").innerHTML = featuredList("artists", ARTISTS.slice(0, 10)).map((a) => `
       <div class="card card-w artist">
-        <a href="artist.html?id=${a.id}">
+        <a href="artist?id=${a.id}">
           <div class="card-art"><img src="${a.img}" alt="${a.name}" /></div>
           <div class="card-title truncate">${a.name} ${a.verified ? '<svg class="verified" viewBox="0 0 24 24" fill="currentColor" style="display:inline;vertical-align:-2px;"><path d="M12 2l2.4 2.1 3.1-.6 1 3 2.8 1.5-.6 3.1L23 14l-2.3 2.4.6 3.1-2.8 1.5-1 3-3.1-.6L12 26l-2.4-2.1-3.1.6-1-3-2.8-1.5.6-3.1L1 14l2.3-2.4-.6-3.1L5.5 7l1-3 3.1.6z"/></svg>' : ""}</div>
           <div class="card-sub">${a.genre} · ${fmtCount(parseFloat(a.followers) * 1000)} followers</div>
@@ -225,7 +225,7 @@
         document.getElementById("genre-grid").innerHTML = GENRES.map(topicTileHTML).join("");
 
         document.getElementById("editors-grid").innerHTML = featuredList("editor", ALBUMS.slice(6, 9)).map((a) => `
-      <a class="card" href="album.html?id=${a.id}" style="display:flex;gap:14px;align-items:center;padding:14px;">
+      <a class="card" href="album?id=${a.id}" style="display:flex;gap:14px;align-items:center;padding:14px;">
         <img src="${a.art}" style="width:74px;height:74px;border-radius:8px;object-fit:cover;flex-shrink:0;" />
         <div>
           <div class="eyebrow" style="margin-bottom:4px;">Editor's Pick</div>

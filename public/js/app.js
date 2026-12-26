@@ -206,16 +206,16 @@ function wireGlobalSearch() {
     const albums = ALBUMS.filter((a) => a.title.toLowerCase().includes(q)).slice(0, 2);
     const books = publishedBooks().filter((b) => `${b.title} ${b.titleAr} ${b.author} ${b.authorAr}`.toLowerCase().includes(q)).slice(0, 2);
     if (!artists.length && !tracks.length && !albums.length && !books.length) {
-      box.innerHTML = `<div class="nav-group-label">No quick matches</div><a class="menu-item" href="search.html?q=${encodeURIComponent(input.value.trim())}">${ICONS.search}Search all for “${escapeHTML(input.value.trim())}”</a>`;
+      box.innerHTML = `<div class="nav-group-label">No quick matches</div><a class="menu-item" href="search?q=${encodeURIComponent(input.value.trim())}">${ICONS.search}Search all for “${escapeHTML(input.value.trim())}”</a>`;
       box.classList.add("open");
       return;
     }
     box.innerHTML = [
-      artists.length ? `<div class="nav-group-label">Sheikhs</div>${artists.map((a) => `<a class="menu-item" href="artist.html?id=${a.id}">${ICONS.users}${a.name}</a>`).join("")}` : "",
-      tracks.length ? `<div class="nav-group-label">Lectures</div>${tracks.map((t) => `<a class="menu-item" href="track.html?id=${t.id}">${ICONS.disc}${t.title}</a>`).join("")}` : "",
-      albums.length ? `<div class="nav-group-label">Series</div>${albums.map((a) => `<a class="menu-item" href="album.html?id=${a.id}">${ICONS.disc}${a.title}</a>`).join("")}` : "",
-      books.length ? `<div class="nav-group-label">Books</div>${books.map((b) => `<a class="menu-item" href="book.html?id=${b.id}">${ICONS.book}${escapeHTML(b.title)}</a>`).join("")}` : "",
-      `<a class="menu-item" href="search.html?q=${encodeURIComponent(input.value.trim())}">${ICONS.search}See all results for “${escapeHTML(input.value.trim())}”</a>`,
+      artists.length ? `<div class="nav-group-label">Sheikhs</div>${artists.map((a) => `<a class="menu-item" href="artist?id=${a.id}">${ICONS.users}${a.name}</a>`).join("")}` : "",
+      tracks.length ? `<div class="nav-group-label">Lectures</div>${tracks.map((t) => `<a class="menu-item" href="track?id=${t.id}">${ICONS.disc}${t.title}</a>`).join("")}` : "",
+      albums.length ? `<div class="nav-group-label">Series</div>${albums.map((a) => `<a class="menu-item" href="album?id=${a.id}">${ICONS.disc}${a.title}</a>`).join("")}` : "",
+      books.length ? `<div class="nav-group-label">Books</div>${books.map((b) => `<a class="menu-item" href="book?id=${b.id}">${ICONS.book}${escapeHTML(b.title)}</a>`).join("")}` : "",
+      `<a class="menu-item" href="search?q=${encodeURIComponent(input.value.trim())}">${ICONS.search}See all results for “${escapeHTML(input.value.trim())}”</a>`,
     ].join("");
     box.classList.add("open");
   };
@@ -223,7 +223,7 @@ function wireGlobalSearch() {
   input.addEventListener("focus", () => { topbar?.classList.add("search-open"); render(); });
   // Enter (or the phone keyboard's Search key) opens the full results page
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && input.value.trim()) location.href = "search.html?q=" + encodeURIComponent(input.value.trim());
+    if (e.key === "Enter" && input.value.trim()) location.href = "search?q=" + encodeURIComponent(input.value.trim());
     if (e.key === "Escape") { input.value = ""; closeBox(); input.blur(); }
   });
   // keep focus in the field while a result is being tapped, so the panel doesn't vanish before the tap lands
@@ -271,7 +271,7 @@ function trackRowHTML(t, i, opts = {}) {
         <img src="${t.art}" alt="${t.title}" />
         <div>
           <div class="t-title">${t.title} ${t.explicit ? '<span class="badge badge-explicit">E</span>' : ""}</div>
-          <a class="t-artist" href="artist.html?id=${t.artistId}">${t.artist}</a>
+          <a class="t-artist" href="artist?id=${t.artistId}">${t.artist}</a>
           ${lecturePagesChip(t)}
         </div>
       </div>
@@ -295,7 +295,7 @@ const TOPIC_ORNAMENT = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
 function topicTileHTML(g) {
   const n = TRACKS.filter((t) => t.genre === g.name).length;
   return `
-  <a class="topic-tile" href="discover.html?genre=${g.slug}">
+  <a class="topic-tile" href="discover?genre=${g.slug}">
     <span class="topic-tile-mark">${TOPIC_ORNAMENT}</span>
     <span class="topic-tile-body"><span class="topic-tile-name">${g.name}</span><span class="topic-tile-count">${n} lecture${n === 1 ? "" : "s"}</span></span>
     <span class="topic-tile-go" aria-hidden="true">${ICONS.chevRight}</span>
@@ -305,12 +305,12 @@ function topicTileHTML(g) {
 /* Link to the series a lecture belongs to (falls back to plain text if it is in no series) */
 function seriesLinkHTML(t) {
   const s = seriesOf(t);
-  return s ? `<a href="album.html?id=${s.id}">${s.title}</a>` : escapeHTML(t.album);
+  return s ? `<a href="album?id=${s.id}">${s.title}</a>` : escapeHTML(t.album);
 }
 
 function cardHTML(item, kind) {
   if (kind === "book") return bookCardHTML(item);
-  const href = kind === "artist" ? `artist.html?id=${item.id}` : kind === "album" ? `album.html?id=${item.id}` : `playlist.html?id=${item.id}`;
+  const href = kind === "artist" ? `artist?id=${item.id}` : kind === "album" ? `album?id=${item.id}` : `playlist?id=${item.id}`;
   const title = item.name || item.title;
   const sub = kind === "artist" ? item.genre : kind === "album" ? item.artist : item.kind === "personal" ? "Private · only you" : `By ${item.creator}`;
   return `
@@ -439,12 +439,12 @@ function lectureMenuSpec(t, anchor) {
         : { icon: "cloudOff", label: "Streaming only", disabled: true },
       { divider: true },
       bookOfLecture(t) ? { icon: "book", label: `Follow in the book (${pagesLabel(t.bookRef.from, t.bookRef.to)})`, href: bookReadHref(bookOfLecture(t), t.bookRef.from, t.id) } : null,
-      series ? { icon: "disc", label: "Go to series", href: `album.html?id=${series.id}` } : null,
-      artist ? { icon: "users", label: "Go to sheikh", href: `artist.html?id=${artist.id}` } : null,
-      { icon: "file", label: "Open lecture page", href: `track.html?id=${t.id}` },
+      series ? { icon: "disc", label: "Go to series", href: `album?id=${series.id}` } : null,
+      artist ? { icon: "users", label: "Go to sheikh", href: `artist?id=${artist.id}` } : null,
+      { icon: "file", label: "Open lecture page", href: `track?id=${t.id}` },
       { divider: true },
-      { icon: "share", label: "Copy link", onClick: () => copyLink(`track.html?id=${t.id}`) },
-      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Lecture", id: t.id, title: t.title, sub: t.artist, source: MENU_FROM || "Lecture menu", itemHref: `track.html?id=${t.id}` }) },
+      { icon: "share", label: "Copy link", onClick: () => copyLink(`track?id=${t.id}`) },
+      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Lecture", id: t.id, title: t.title, sub: t.artist, source: MENU_FROM || "Lecture menu", itemHref: `track?id=${t.id}` }) },
     ].filter(Boolean),
   };
 }
@@ -474,9 +474,9 @@ function seriesMenuSpec(a) {
       { icon: "library", label: "Save to library", onClick: () => toast("Saved to library", "success") },
       { divider: true },
       ...booksOfSeries(a).map((b) => ({ icon: "book", label: `Read ${escapeHTML(b.title)}`, href: bookReadHref(b, (a.tracks.find((t) => t.bookRef) || {}).bookRef?.from) })),
-      { icon: "users", label: "Go to sheikh", href: `artist.html?id=${a.artistId}` },
-      { icon: "share", label: "Copy link", onClick: () => copyLink(`album.html?id=${a.id}`) },
-      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Series", id: a.id, title: a.title, sub: a.artist, source: "Series menu", itemHref: `album.html?id=${a.id}` }) },
+      { icon: "users", label: "Go to sheikh", href: `artist?id=${a.artistId}` },
+      { icon: "share", label: "Copy link", onClick: () => copyLink(`album?id=${a.id}`) },
+      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Series", id: a.id, title: a.title, sub: a.artist, source: "Series menu", itemHref: `album?id=${a.id}` }) },
     ],
   };
 }
@@ -489,8 +489,8 @@ function sheikhMenuSpec(a) {
       { icon: "shuffle", label: "Shuffle", onClick: () => toast("Shuffling lectures") },
       { icon: "userPlus", label: "Follow", onClick: () => { const f = document.getElementById("follow-btn"); if (f) f.click(); else toast("Following " + a.name, "success"); } },
       { divider: true },
-      { icon: "share", label: "Copy profile link", onClick: () => copyLink(`artist.html?id=${a.id}`) },
-      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Sheikh", id: a.id, title: a.name, sub: "Sheikh profile", source: "Sheikh menu", itemHref: `artist.html?id=${a.id}` }) },
+      { icon: "share", label: "Copy profile link", onClick: () => copyLink(`artist?id=${a.id}`) },
+      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Sheikh", id: a.id, title: a.name, sub: "Sheikh profile", source: "Sheikh menu", itemHref: `artist?id=${a.id}` }) },
     ],
   };
 }
@@ -521,13 +521,13 @@ document.addEventListener("click", (e) => {
 /* ---------- Report a problem ----------
    One modal for every "Report a problem" entry point (lecture / series / sheikh menus, comment Report links).
    It captures WHAT is reported and WHERE the listener was when they reported it, plus their own message.
-   Prototype: saved to localStorage ("us_reports") and shown on admin/reports.html.
+   Prototype: saved to localStorage ("us_reports") and shown on admin/reports.
    Laravel: POST /reports { type, item_id, source, page_url, reason, message }. */
 const REPORT_STORE = "us_reports";
 const PAGE_LABELS = { index: "Home", discover: "Discover", library: "Your Library", search: "Search", track: "Lecture page", album: "Series page", book: "Book page", books: "Books", reader: "Book reader", artist: "Sheikh page", playlist: "Collection page", history: "History", liked: "Liked Lectures", downloads: "Downloads", offline: "Offline", following: "Following", profile: "Profile", settings: "Settings" };
 const REPORT_REASONS = ["Won't play or download", "Wrong title, sheikh or details", "Inappropriate or disrespectful content", "Incorrect or misleading content", "Copyright concern", "Something else"];
 function currentPageLabel() {
-  const file = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/, "") || "index";
+  const file = (location.pathname.split("/").pop() || "index").replace(/\.html$/, "") || "index";
   return PAGE_LABELS[file] || document.title.split("—")[0].trim() || "Ugandan Sheikhs";
 }
 function loadReports() { try { return JSON.parse(localStorage.getItem(REPORT_STORE) || "[]"); } catch { return []; } }
@@ -699,7 +699,7 @@ function bookReadHref(b, page, lectureId) {
   const q = new URLSearchParams({ id: b.id });
   if (page) q.set("page", page);
   if (lectureId) q.set("lecture", lectureId);
-  return `reader.html?${q}`;
+  return `reader?${q}`;
 }
 /* Where "Continue" should open: last position if there is one, else the start */
 function bookResumeHref(b) {
@@ -769,7 +769,7 @@ function bookCardHTML(b) {
   const pct = p ? Math.min(100, Math.round((p.page / b.pages) * 100)) : 0;
   const t = escapeHTML(b.title);
   return `
-  <a class="card card-w book-card" href="book.html?id=${b.id}">
+  <a class="card card-w book-card" href="book?id=${b.id}">
     <div class="card-art book-art">
       <img src="${b.cover}" alt="${t}" loading="lazy" />
       ${pct ? `<span class="book-progress" role="img" aria-label="${pct}% read"><i style="width:${pct}%"></i></span>` : ""}
@@ -788,7 +788,7 @@ function followAlongHTML(t) {
   const ch = chapterAt(b, from);
   return `
   <section class="follow-card" aria-label="Follow along in the book">
-    <a class="follow-cover" href="book.html?id=${b.id}"><img src="${b.cover}" alt="Cover of ${escapeHTML(b.title)}" /></a>
+    <a class="follow-cover" href="book?id=${b.id}"><img src="${b.cover}" alt="Cover of ${escapeHTML(b.title)}" /></a>
     <div class="follow-body">
       <div class="follow-kicker">${ICONS.headphones}<span>Follow along in the book</span></div>
       <h3 class="follow-title">${escapeHTML(b.title)} <span class="ar" lang="ar">${b.titleAr}</span></h3>
@@ -813,7 +813,7 @@ function seriesBookHTML(series) {
     const first = linked[0];
     return `
     <section class="follow-card" aria-label="Study with the book">
-      <a class="follow-cover" href="book.html?id=${b.id}"><img src="${b.cover}" alt="Cover of ${escapeHTML(b.title)}" /></a>
+      <a class="follow-cover" href="book?id=${b.id}"><img src="${b.cover}" alt="Cover of ${escapeHTML(b.title)}" /></a>
       <div class="follow-body">
         <div class="follow-kicker">${ICONS.book}<span>Study with the book</span></div>
         <h3 class="follow-title">${escapeHTML(b.title)} <span class="ar" lang="ar">${b.titleAr}</span></h3>
@@ -852,10 +852,10 @@ function bookMenuSpec(b) {
           toast(on ? "Saved to your shelf" : "Removed from your shelf", on ? "success" : "info");
         } },
       { divider: true },
-      { icon: "file", label: "Open book page", href: `book.html?id=${b.id}` },
-      sheikh ? { icon: "users", label: "Go to sheikh", href: `artist.html?id=${sheikh.id}` } : null,
-      { icon: "share", label: "Copy link", onClick: () => copyLink(`book.html?id=${b.id}`) },
-      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Book", id: b.id, title: b.title, sub: b.author, source: "Book menu", itemHref: `book.html?id=${b.id}` }) },
+      { icon: "file", label: "Open book page", href: `book?id=${b.id}` },
+      sheikh ? { icon: "users", label: "Go to sheikh", href: `artist?id=${sheikh.id}` } : null,
+      { icon: "share", label: "Copy link", onClick: () => copyLink(`book?id=${b.id}`) },
+      { icon: "flag", label: "Report a problem", onClick: () => openReport({ kind: "Book", id: b.id, title: b.title, sub: b.author, source: "Book menu", itemHref: `book?id=${b.id}` }) },
     ].filter(Boolean),
   };
 }

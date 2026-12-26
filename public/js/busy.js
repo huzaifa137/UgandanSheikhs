@@ -7,7 +7,7 @@
    While the promise is pending the button shows a spinner + the label and cannot be pressed again;
    when it settles the button goes back exactly as it was. Handlers that return nothing are untouched.
    Manual use:  Busy.on(btn, "Signing in…")  /  Busy.off(btn)  /  await Busy.run(btn, "Saving…", () => promise)
-   Prototype forms:  onsubmit="return Busy.fake(event, 'Signing in…', { toast: '…', href: 'index.html' })"
+   Prototype forms:  onsubmit="return Busy.fake(event, 'Signing in…', { toast: '…', href: './' })"
    ===================================================================== */
 (function () {
   var Busy = {

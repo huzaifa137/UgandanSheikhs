@@ -4,7 +4,7 @@ Written 2026-12-22. One patch at a time, in order. A patch starts only after the
 
 ## Ground rules
 - Laravel 12 on PHP 8.2 (8.2.35 or newer), MariaDB or MySQL, Blade. Laravel lives at the repo root (same repo).
-- The design does not change. Each converted page is compared with its `artistcamp/` original.
+- The design does not change. Converted pages were compared with the original static design (git history, `cbc6b40`).
 - Custom logins in the style of SMASA: own controllers, session keys, own middleware. No Breeze, Jetstream or Fortify.
 - Listening and reading need no account. An account adds sync (likes, history, bookmarks, notes).
 - Public repo: no `.env`, passwords, keys or real user data.
@@ -55,7 +55,7 @@ Blade, behaviour stays in JS. Active menu item comes from the route. There is no
 menu, mini player and footer scripts are the shared bottom parts.
 **Done when:** `index` renders from Blade and looks the same on phone and desktop widths, all three themes.
 
-### 3. All pages into Blade (still sample data)
+### 3. All pages into Blade (still sample data): done 2026-12-26
 - Listener: index, discover, search, artist, album, track, books, book, reader, library, liked, playlist, following,
   history, downloads, profile, settings, help, offline (becomes the "no connection" screen).
 - Auth screens: login, register, forgot-password, reset-password, verify-email.

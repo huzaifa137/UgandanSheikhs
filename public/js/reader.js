@@ -1,5 +1,5 @@
 /* =====================================================================
-   Ugandan Sheikhs — Book reader (reader.html)
+   Ugandan Sheikhs — Book reader (reader)
    Continuous-scroll PDF.js view with zoom, page tones, contents, bookmarks, notes, remembered
    position, focus mode and a follow-along bar that links lecture time to book page in both directions.
 
@@ -27,7 +27,7 @@
   function hideState() { stateBox.classList.remove("show"); stateBox.innerHTML = ""; }
 
   if (!book || book.status !== "Published") {
-    showState(`<h3>This book isn't available</h3><p>It may have been unpublished or the link is wrong.</p><div class="rd-row"><a class="btn btn-primary" href="books.html">Browse books</a></div>`);
+    showState(`<h3>This book isn't available</h3><p>It may have been unpublished or the link is wrong.</p><div class="rd-row"><a class="btn btn-primary" href="books">Browse books</a></div>`);
     return;
   }
 
@@ -42,7 +42,7 @@
 
   document.title = `${book.title} — Ugandan Sheikhs`;
   $("rd-title").textContent = book.title;
-  $("rd-back").href = `book.html?id=${book.id}`;
+  $("rd-back").href = `book?id=${book.id}`;
   $("rd-total").textContent = lastPrintedPage(book);
   $("rd-download").style.display = book.downloadable ? "" : "none";
 
@@ -79,7 +79,7 @@
         <a class="btn btn-secondary" href="${book.file}#page=${startPdf}" target="_blank" rel="noopener">Open in browser viewer</a>
         ${isFile ? "" : `<button class="btn btn-ghost" id="retry-pdf">Try again</button>`}
       </div>
-      ${isFile ? `<p style="font-size:12.5px;margin:0">To run it locally, open a terminal in the <code>artistcamp</code> folder and run <code>python -m http.server 8000</code>, then visit <code>http://localhost:8000/reader.html?id=${book.id}</code>.</p>` : ""}
+      ${isFile ? `<p style="font-size:12.5px;margin:0">Start the site with <code>php artisan serve</code>, then open this page from there.</p>` : ""}
     `);
     $("pick-pdf")?.addEventListener("change", async (e) => {
       const f = e.target.files && e.target.files[0];
@@ -359,7 +359,7 @@
   $("rd-download").addEventListener("click", () => downloadBook(book));
   $("rd-share").addEventListener("click", async () => {
     const printed = printedOfPdf(current);
-    const href = `reader.html?id=${book.id}&page=${printed >= 1 ? printed : 1}`;
+    const href = `reader?id=${book.id}&page=${printed >= 1 ? printed : 1}`;
     const url = new URL(href, location.href).href;
     if (navigator.share && location.protocol !== "file:") {
       try { await navigator.share({ title: `${book.title} — page ${printed}`, url }); return; } catch (e) { if (e && e.name === "AbortError") return; }

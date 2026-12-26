@@ -7,7 +7,7 @@
         <h1>Welcome back</h1>
         <p>Sign in to keep learning and listening.</p>
 
-        <form onsubmit="return Busy.fake(event,'Signing in…',{toast:'Signed in — redirecting…',href:'index.html'})">
+        <form onsubmit="return Busy.fake(event,'Signing in…',{toast:'Signed in — redirecting…',href:'./'})">
           <div class="field"><label>Email or username</label><input class="input" type="text" placeholder="you@example.com" required /></div>
           <div class="field">
             <label>Password</label>

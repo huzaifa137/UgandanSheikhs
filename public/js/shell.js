@@ -12,7 +12,7 @@ const setAll = (selector, fn) => document.querySelectorAll(selector).forEach(fn)
 function renderSidebar() {
   const box = document.getElementById("shell-collections");
   if (!box) return;
-  box.insertAdjacentHTML("afterbegin", myCollections().slice(0, 5).map((p) => `<a class="nav-link" href="playlist.html?id=${p.id}"><span style="width:18px;height:18px;border-radius:4px;background:var(--surface-3);flex-shrink:0;background-image:url('${p.art}');background-size:cover;"></span><span class="truncate">${p.name}</span></a>`).join(""));
+  box.insertAdjacentHTML("afterbegin", myCollections().slice(0, 5).map((p) => `<a class="nav-link" href="playlist?id=${p.id}"><span style="width:18px;height:18px;border-radius:4px;background:var(--surface-3);flex-shrink:0;background-image:url('${p.art}');background-size:cover;"></span><span class="truncate">${p.name}</span></a>`).join(""));
 }
 
 function renderTopbar() {
@@ -31,7 +31,7 @@ function renderPlayer() {
   const t = STATE.currentTrack;
   setAll("[data-track-art]", (el) => { el.src = t.art; el.alt = t.title; });
   setAll("[data-track-title]", (el) => { el.textContent = t.title; });
-  setAll("[data-track-artist]", (el) => { el.textContent = t.artist; if (el.tagName === "A") el.href = `artist.html?id=${t.artistId}`; });
+  setAll("[data-track-artist]", (el) => { el.textContent = t.artist; if (el.tagName === "A") el.href = `artist?id=${t.artistId}`; });
   setAll("[data-track-duration]", (el) => { el.textContent = fmtDuration(t.duration); });
 }
 
@@ -155,11 +155,11 @@ function adminSearchIndex() {
   const can = (p) => !window.AdminAuth || AdminAuth.canPage(p);
   const live = (x) => !x._del;
   return [
-    ...(can("artists") ? ARTISTS.filter(live).map((a) => [a.name, "Sheikh", `artists.html`, "users"]) : []),
-    ...(can("albums") ? ALBUMS.filter(live).map((a) => [a.title, `Series · ${a.artist}`, `albums.html`, "disc"]) : []),
-    ...(can("tracks") ? TRACKS.filter(live).map((t) => [t.title, `Lecture · ${t.artist}`, `lecture-editor.html?id=${t.id}`, "layers"]) : []),
-    ...(can("books") ? BOOKS.filter(live).map((b) => [b.title, `Book · ${b.author}`, `books.html`, "book"]) : []),
-    ...(can("users") ? ADMIN_USERS.filter(live).map((u) => [u.name, `User · ${u.email}`, `users.html`, "users"]) : []),
+    ...(can("artists") ? ARTISTS.filter(live).map((a) => [a.name, "Sheikh", `artists`, "users"]) : []),
+    ...(can("albums") ? ALBUMS.filter(live).map((a) => [a.title, `Series · ${a.artist}`, `albums`, "disc"]) : []),
+    ...(can("tracks") ? TRACKS.filter(live).map((t) => [t.title, `Lecture · ${t.artist}`, `lecture-editor?id=${t.id}`, "layers"]) : []),
+    ...(can("books") ? BOOKS.filter(live).map((b) => [b.title, `Book · ${b.author}`, `books`, "book"]) : []),
+    ...(can("users") ? ADMIN_USERS.filter(live).map((u) => [u.name, `User · ${u.email}`, `users`, "users"]) : []),
   ];
 }
 
@@ -170,10 +170,10 @@ function renderAdminTopbar(title) {
   const can = (page) => !window.AdminAuth || AdminAuth.canPage(page);
   const waiting = (can("moderation") ? q.moderation : 0) + (can("books") ? q.draftBooks : 0) + (can("tracks") ? q.draftLectures : 0);
   const alerts = [
-    can("moderation") && q.moderation ? { icon: "flag", text: `${q.moderation} item${q.moderation === 1 ? "" : "s"} in the moderation queue`, href: "moderation.html" } : null,
-    can("tracks") && q.draftLectures ? { icon: "layers", text: `${q.draftLectures} lecture${q.draftLectures === 1 ? " is" : "s are"} a draft or scheduled`, href: "tracks.html" } : null,
-    can("books") && q.draftBooks ? { icon: "book", text: `${q.draftBooks} book${q.draftBooks === 1 ? "" : "s"} still in draft`, href: "books.html" } : null,
-    can("books") && q.unmappedBooks ? { icon: "headphones", text: `${q.unmappedBooks} book${q.unmappedBooks === 1 ? " has" : "s have"} no lectures linked`, href: "books.html#mapper" } : null,
+    can("moderation") && q.moderation ? { icon: "flag", text: `${q.moderation} item${q.moderation === 1 ? "" : "s"} in the moderation queue`, href: "moderation" } : null,
+    can("tracks") && q.draftLectures ? { icon: "layers", text: `${q.draftLectures} lecture${q.draftLectures === 1 ? " is" : "s are"} a draft or scheduled`, href: "tracks" } : null,
+    can("books") && q.draftBooks ? { icon: "book", text: `${q.draftBooks} book${q.draftBooks === 1 ? "" : "s"} still in draft`, href: "books" } : null,
+    can("books") && q.unmappedBooks ? { icon: "headphones", text: `${q.unmappedBooks} book${q.unmappedBooks === 1 ? " has" : "s have"} no lectures linked`, href: "books#mapper" } : null,
   ].filter(Boolean);
   el.querySelectorAll("[data-can]").forEach((n) => { if (!can(n.dataset.can) || (n.dataset.can === "artists" && me.role === "sheikh")) n.remove(); });
   if (!document.querySelector("#admin-quick-menu .menu-item")) document.getElementById("admin-quick")?.remove();
@@ -223,9 +223,9 @@ function initAdminPage(active, title) {
 /* ---- Sign out / preview as another role ---- */
 document.addEventListener("click", (e) => {
   const out = e.target.closest("[data-admin-logout]");
-  if (out) { e.preventDefault(); if (window.AdminAuth) AdminAuth.logout(); location.href = "login.html"; return; }
+  if (out) { e.preventDefault(); if (window.AdminAuth) AdminAuth.logout(); location.href = "login"; return; }
   const sw = e.target.closest("[data-admin-switch]");
-  if (sw && window.AdminAuth) { e.preventDefault(); AdminAuth.login(sw.dataset.adminSwitch); const here = location.pathname.split("/").pop() || "dashboard.html"; location.href = AdminAuth.canPage(here.replace(".html", "")) ? here : "dashboard.html"; }
+  if (sw && window.AdminAuth) { e.preventDefault(); AdminAuth.login(sw.dataset.adminSwitch); const here = location.pathname.split("/").pop() || "dashboard"; location.href = AdminAuth.canPage(here.replace(".html", "")) ? here : "dashboard"; }
 });
 
 /* ---- Admin slide-in menu (small screens) ---- */
