@@ -12,6 +12,11 @@ Last updated: 2026-12-26 · Owner: Huzaiphar (Windows + PowerShell)
 - **Then:** patch 7, lectures and audio (`docs/LARAVEL_PLAN.md`).
 - **Still needed from the owner:** SMTP details and a support e-mail address (in `.env` only), and a read-through of `/privacy` and `/terms`.
 
+**Patch 7 (`patch-07-lectures.patch`) delivered 2026-12-28:** lectures table, audio upload, streaming with seek, scheduled
+publishing, download switch. Not yet tried on a phone. Set PHP `upload_max_filesize=200M`, `post_max_size=210M`.
+Still to do from patch 7: transcript, chapters, series reordering, book page links, play counts, draft preview.
+`storage/app/private/lectures` is not in git: include it in backups.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Lecture;
 use App\Models\Series;
 use App\Models\Sheikh;
 use App\Models\Staff;
@@ -17,7 +18,8 @@ class Catalog
         $series = Series::with(['sheikh', 'topic'])->where('status', 'Published')
             ->whereIn('sheikh_id', $sheikhs->pluck('id'))->orderBy('id')->get();
 
-        return self::shape(Topic::orderBy('id')->get(), $sheikhs, $series);
+        return self::shape(Topic::orderBy('id')->get(), $sheikhs, $series)
+            + ['lectures' => self::lectures(Lecture::live())];
     }
 
     /** Staff also get drafts and the trash. A sheikh account gets only its own records. */
@@ -31,7 +33,25 @@ class Catalog
             $series->whereHas('sheikh', fn ($q) => $q->withTrashed()->where('code', $staff->sheikh_ref));
         }
 
-        return self::shape(Topic::withTrashed()->orderBy('id')->get(), $sheikhs->get(), $series->get());
+        $lectures = Lecture::withTrashed();
+        if ($staff->role === 'sheikh') {
+            $lectures->whereHas('sheikh', fn ($q) => $q->withTrashed()->where('code', $staff->sheikh_ref));
+        }
+
+        return self::shape(Topic::withTrashed()->orderBy('id')->get(), $sheikhs->get(), $series->get())
+            + ['lectures' => self::lectures($lectures)];
+    }
+
+    private static function lectures($query): array
+    {
+        return $query->with(['sheikh', 'series', 'topic'])->orderBy('position')->orderBy('id')->get()->map(fn (Lecture $l) => [
+            'id' => $l->code, 'title' => $l->title, 'artistId' => $l->sheikh->code, 'artist' => $l->sheikh->name,
+            'seriesId' => $l->series?->code ?? 'none', 'album' => $l->series?->title ?? '', 'genre' => $l->topic?->name ?? '',
+            'description' => (string) $l->description, 'year' => $l->year, 'duration' => $l->duration, 'status' => $l->status,
+            'publishAt' => $l->publish_at?->toIso8601String(), 'downloadable' => $l->downloadable, 'featured' => $l->featured,
+            'downloads' => $l->downloads, 'plays' => 0, 'likes' => 0,
+            'audio' => $l->audio_path ? route('audio', $l->code, false) : '',
+        ] + ($l->deleted_at ? ['deletedAt' => $l->deleted_at->toIso8601String(), 'deletedBy' => $l->deleted_by] : []))->all();
     }
 
     private static function shape($topics, $sheikhs, $series): array

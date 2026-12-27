@@ -98,6 +98,10 @@ class CatalogController extends Controller
             throw ValidationException::withMessages(['id' => 'This sheikh still has series. Delete those forever first.']);
         }
 
+        if ($kind === 'artist' && \App\Models\Lecture::withTrashed()->where('sheikh_id', $record->id)->exists()) {
+            throw ValidationException::withMessages(['id' => 'This sheikh still has lectures. Delete those forever first.']);
+        }
+
         $image = $record->image;
         $this->log($staff, 'Deleted forever', $kind, $record);
         $record->forceDelete();

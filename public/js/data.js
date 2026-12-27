@@ -587,6 +587,8 @@ const BookAdminStore = {
 /* Topics, sheikhs and series come from the database (window.CATALOG, printed by the layouts).
    Lectures and books are still samples until their own tables arrive. */
 const SERVER_KINDS = window.CATALOG && window.CATALOG.ready ? ["artist", "album", "genre"] : [];
+// Sample lectures stay until the first real one is uploaded.
+if (SERVER_KINDS.length && (window.CATALOG.lectures || []).length) SERVER_KINDS.push("track");
 (function applyCatalog() {
   if (!SERVER_KINDS.length) return;
   const C = window.CATALOG, byId = (list) => new Map(list.map((x) => [x.id, x]));
@@ -611,6 +613,11 @@ const SERVER_KINDS = window.CATALOG && window.CATALOG.ready ? ["artist", "album"
     const x = sampleSeries.get(s.id), n = /^alb-(\d+)$/.exec(s.id);
     return { ...s, artist: sheikhs.get(s.artistId).name, art: s.art ? ASSET_BASE + s.art : ART(`series-${n ? n[1] - 1 : s.id}`, 700, 700), tracks: x ? x.tracks.filter((t) => live.has(t)) : [] };
   }));
+  if (SERVER_KINDS.includes("track")) {
+    replace(TRACKS, C.lectures.map((l) => ({ ...l, art: ART(`lecture-${l.id}`, 500, 500) })));
+    ALBUMS.forEach((a) => { a.tracks = TRACKS.filter((t) => t.seriesId === a.id); });
+    live.clear(); TRACKS.forEach((t) => live.add(t));
+  }
   PLAYLISTS.forEach((p) => { p.tracks = p.tracks.filter((t) => live.has(t)); });
 })();
 

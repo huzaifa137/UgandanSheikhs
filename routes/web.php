@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CatalogController;
+use App\Http\Controllers\Admin\LectureController;
+use App\Http\Controllers\AudioController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Listener\AccountController;
 use App\Http\Controllers\Listener\AuthController as ListenerAuthController;
@@ -28,6 +30,9 @@ Route::view('privacy', 'legal.privacy')->name('privacy');
 Route::view('terms', 'legal.terms')->name('terms');
 // Google Play asks for a web page where an account can be deleted.
 Route::view('delete-account', 'delete-account')->name('delete-account');
+
+Route::get('audio/{code}', [AudioController::class, 'stream'])->name('audio');
+Route::get('audio/{code}/download', [AudioController::class, 'download'])->middleware('throttle:30,1')->name('audio.download');
 
 // Listener accounts.
 Route::post('login', [ListenerAuthController::class, 'login'])->middleware('throttle:login')->name('login.attempt');
@@ -68,6 +73,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // The upload page became the lecture editor.
         Route::get('tracks-upload', fn () => redirect()->route('admin.lecture-editor'));
+
+        // Lectures: same addresses as the other catalog items, so the admin tables work unchanged.
+        Route::prefix('catalog/track')->name('lecture.')->group(function () {
+            Route::post('/', [LectureController::class, 'save'])->name('store');
+            Route::post('{code}', [LectureController::class, 'save']);
+            Route::put('{code}', [LectureController::class, 'save'])->name('update');
+            Route::delete('{code}', [LectureController::class, 'destroy'])->name('destroy');
+            Route::post('{code}/restore', [LectureController::class, 'restore'])->name('restore');
+            Route::delete('{code}/force', [LectureController::class, 'purge'])->name('purge');
+        });
 
         // Topics, sheikhs and series. The controller checks what the role and owner allow.
         Route::prefix('catalog/{kind}')->whereIn('kind', ['genre', 'artist', 'album'])->name('catalog.')->group(function () {

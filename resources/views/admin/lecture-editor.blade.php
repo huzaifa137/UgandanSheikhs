@@ -344,11 +344,25 @@
       readBook(); if ($("book-err").textContent) { showTab("book"); toast($("book-err").textContent, "warning"); return false; }
       return true;
     }
+    async function upload(status) {
+      const file = $("f-audio").files[0], isServer = existing && SERVER_KINDS.includes("track");
+      const body = new FormData();
+      Object.entries({ title: S.title.trim(), artistId: S.artistId, genre: S.genre, seriesId: S.seriesId, description: S.description, year: S.year, duration: S.duration || 0, status, publishAt: status === "Scheduled" ? S.publishAt : "", downloadable: S.downloadable ? 1 : 0, featured: S.featured ? 1 : 0 }).forEach(([k, v]) => body.append(k, v));
+      if (file) body.append("audio", file);
+      toast("Saving… keep this page open");
+      const res = await fetch(isServer ? `catalog/track/${existing.id}` : "catalog/track", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content }, body }).catch(() => null);
+      const data = res ? await res.json().catch(() => ({})) : {};
+      if (!res || !res.ok) return toast((data.errors && Object.values(data.errors)[0][0]) || data.message || "That was not saved. The file may be too large for the server.", "warning");
+      try { localStorage.removeItem(draftKey); } catch {}
+      dirty = false;
+      location.href = `lecture-editor?id=${data.id}`;
+    }
     function save(status) {
       if (!validateForSave(status !== "Draft")) return;
       if (status !== "Draft") { const bad = checklist().filter((i) => i.state === "bad"); if (bad.length) { toast(`Finish: ${bad.map((i) => i.label.toLowerCase()).join(", ")}`, "warning"); return; } }
       if (status === "Scheduled" && !S.publishAt) { showTab("publish"); return toast("Pick a publish date and time", "warning"); }
       if (needsReview && status === "Published") { status = "Draft"; toast("A review is required, so it was saved as a draft for an editor to publish", "warning"); }
+      if (window.CATALOG) return upload(status);
       const sh = ARTISTS.find((a) => a.id === S.artistId);
       const fields = { title: S.title.trim(), artistId: sh.id, artist: sh.name, genre: S.genre, description: S.description, year: S.year, downloadable: S.downloadable, duration: S.duration, audioName: S.audioName, audioSize: S.audioSize, seriesId: S.seriesId || "none" };
       if (!sid) fields.featured = S.featured;

@@ -22,6 +22,7 @@
   <script src="{{ asset('js/icons.js') }}"></script>
   <script src="{{ asset('js/shell.js') }}"></script>
   <script src="{{ asset('js/app.js') }}"></script>
+  <script src="{{ asset('js/audio.js') }}"></script>
   <script src="{{ asset('js/account.js') }}"></script>
   @stack('scripts')
 @endsection
