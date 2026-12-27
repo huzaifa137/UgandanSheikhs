@@ -22,6 +22,10 @@ server-side download switch; audio limit 500 MB (PHP: `upload_max_filesize=500M`
 on the owner's PC. Still to do from patch 8: chapters, lecture page links, replacing a PDF or cover, server-synced position,
 bookmarks and notes. `storage/app/private/books` is not in git: include it in backups.
 
+**Patch 9, part 1 (`patch-09a-engagement.patch`) delivered 2026-12-28:** likes, follows, listening history and resume
+position saved to the listener account. Patch 8 tests passed on the owner's PC.
+Still to do from patch 9: playlists, search, comments and replies, reports, moderation, notifications.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.

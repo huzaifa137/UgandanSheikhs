@@ -8,6 +8,7 @@ use App\Http\Controllers\AudioController;
 use App\Http\Controllers\BookFileController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Listener\AccountController;
+use App\Http\Controllers\Listener\EngagementController;
 use App\Http\Controllers\Listener\AuthController as ListenerAuthController;
 use App\Http\Middleware\LocalOnly;
 use App\Support\Permissions;
@@ -48,6 +49,8 @@ Route::get('email/verify/{id}/{hash}', [ListenerAuthController::class, 'verify']
     ->middleware(['signed', 'throttle:12,1'])->whereNumber('id')->name('verification.verify');
 
 Route::middleware('listener')->group(function () {
+    Route::post('me/{kind}/{ref}', [EngagementController::class, 'save'])->whereIn('kind', ['like', 'follow', 'history'])
+        ->middleware('throttle:120,1')->name('me.save');
     Route::view('verify-email', 'auth.verify-email')->name('verify-email');
     Route::post('logout', [ListenerAuthController::class, 'logout'])->name('logout');
     Route::post('email/resend', [ListenerAuthController::class, 'resendVerification'])->middleware('throttle:mail')->name('verification.send');
