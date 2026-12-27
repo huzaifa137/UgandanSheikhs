@@ -525,6 +525,12 @@ const CURRENT_USER = {
   following: 340,
 };
 
+/* The listener layout prints window.LISTENER: null for a guest. */
+if (typeof window.LISTENER !== "undefined") {
+  const me = window.LISTENER;
+  Object.assign(CURRENT_USER, { name: me ? me.name : "Guest", username: me ? me.username : "", email: me ? me.email : "", avatar: AVATAR(me ? me.name : "Guest", 200), bio: "", followers: 0, following: 0 });
+}
+
 const STATE = {
   currentTrack: TRACKS[3],
   isPlaying: false,

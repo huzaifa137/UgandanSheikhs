@@ -25,7 +25,7 @@ class PagesTest extends TestCase
     {
         $pages = $this->pages();
         $this->assertGreaterThanOrEqual(43, count($pages));
-        $this->asStaff($this->makeStaff());
+        $this->asStaff($this->makeStaff())->asListener($this->makeListener());
 
         foreach ($pages as $page) {
             $html = $this->get($page)->assertOk()->getContent();

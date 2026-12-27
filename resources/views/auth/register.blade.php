@@ -7,13 +7,13 @@
         <h1>Create your account</h1>
         <p>Join a community built around beneficial knowledge.</p>
 
-        <form onsubmit="return Busy.fake(event,'Creating account…',{toast:'Account created — check your email to verify',href:'verify-email'})">
-          <div class="field"><label>Full name</label><input class="input" type="text" placeholder="Jane Doe" required /></div>
-          <div class="field"><label>Username</label><input class="input" type="text" placeholder="janedoe" required /></div>
-          <div class="field"><label>Email</label><input class="input" type="email" placeholder="you@example.com" required /></div>
-          <div class="field"><label>Password</label><input class="input" type="password" placeholder="••••••••" required /></div>
-          <div class="field"><label>Confirm password</label><input class="input" type="password" placeholder="••••••••" required /></div>
-          <label class="checkbox-row" style="margin-bottom:22px;"><input type="checkbox" required /> I agree to the Terms of Service and Privacy Policy</label>
+        <form data-ajax="register" data-wait="Creating account…" novalidate>
+          <div class="field"><label for="name">Full name</label><input class="input" id="name" name="name" type="text" autocomplete="name" placeholder="Jane Doe" required /></div>
+          <div class="field"><label for="username">Username</label><input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" placeholder="janedoe" required /></div>
+          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+          <div class="field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required /></div>
+          <div class="field"><label for="password_confirmation">Confirm password</label><input class="input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" placeholder="••••••••" required /></div>
+          <label class="checkbox-row" style="margin-bottom:22px;"><input type="checkbox" name="terms" required /> <span>I agree to the <a href="{{ url('terms') }}" target="_blank" style="color:var(--accent);">Terms of Service</a> and <a href="{{ url('privacy') }}" target="_blank" style="color:var(--accent);">Privacy Policy</a></span></label>
           <button class="btn btn-primary" type="submit" style="width:100%;">Create Account</button>
         </form>
 

@@ -5,10 +5,12 @@ namespace App\Providers;
 use App\Models\AuditLog;
 use App\Models\Staff;
 use App\Support\Permissions;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,12 +33,33 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $email = mb_strtolower((string) $request->input('email'));
 
+            $door = $request->path();   // the staff and listener doors count separately
+
             return [
-                Limit::perMinute(20)->by('ip|'.$request->ip()),
-                Limit::perMinute(5)->by("account-ip|$email|".$request->ip()),
-                Limit::perHour(30)->by("account|$email"),
+                Limit::perMinute(20)->by("ip|$door|".$request->ip()),
+                Limit::perMinute(5)->by("account-ip|$door|$email|".$request->ip()),
+                Limit::perHour(30)->by("account|$door|$email"),
             ];
         });
+
+        RateLimiter::for('register', fn (Request $request) => [
+            Limit::perMinute(5)->by('register|'.$request->ip()),
+            Limit::perHour(20)->by('register-hour|'.$request->ip()),
+        ]);
+        // Anything that sends mail or takes a reset token.
+        RateLimiter::for('mail', fn (Request $request) => [
+            Limit::perMinute(5)->by('mail|'.$request->ip()),
+            Limit::perHour(30)->by('mail-hour|'.$request->ip()),
+        ]);
+
+        // Links in e-mails always use APP_URL on the live site, whatever Host header arrives.
+        if ($this->app->isProduction()) {
+            URL::forceRootUrl(config('app.url'));
+            if (str_starts_with((string) config('app.url'), 'https://')) {
+                URL::forceScheme('https');
+            }
+        }
+        ResetPassword::createUrlUsing(fn ($user, string $token) => route('reset-password', ['token' => $token, 'email' => $user->email]));
 
         // Who is signed in, for the admin pages and their JavaScript.
         View::composer('layouts.admin', function ($view) {

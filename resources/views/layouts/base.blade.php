@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="{{ asset('css/tokens.css') }}" />
 <link rel="stylesheet" href="{{ asset('css/main.css') }}" />
 <link rel="stylesheet" href="{{ asset('css/theme-ocean.css') }}" />
+<meta name="csrf-token" content="{{ csrf_token() }}" />
 @stack('styles')
 <script src="{{ asset('js/theme.js') }}"></script>
 <script src="{{ asset('js/busy.js') }}"></script>

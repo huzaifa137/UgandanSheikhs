@@ -4,9 +4,6 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin.css') }}" />
 @endpush
-@push('head')
-<meta name="csrf-token" content="{{ csrf_token() }}" />
-@endpush
 
 @section('body')
   <div class="admin-shell">

@@ -3,6 +3,8 @@
 namespace Tests;
 
 use App\Models\Staff;
+use App\Models\User;
+use App\Support\ListenerSession;
 use App\Support\StaffSession;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -29,5 +31,24 @@ abstract class TestCase extends BaseTestCase
             StaffSession::SEEN => now()->timestamp,
             StaffSession::HASH => $staff->passwordFingerprint(),
         ]);
+    }
+
+    protected function makeListener(array $extra = []): User
+    {
+        static $n = 0;
+        $n++;
+
+        $user = new User;
+        $user->forceFill($extra + [
+            'name' => "Listener $n", 'username' => "listener$n", 'email' => "listener$n@example.test",
+            'password' => self::PASSWORD, 'email_verified_at' => now(),
+        ])->save();
+
+        return $user;
+    }
+
+    protected function asListener(User $user): static
+    {
+        return $this->withSession([ListenerSession::ID => $user->id, ListenerSession::HASH => $user->passwordFingerprint()]);
     }
 }

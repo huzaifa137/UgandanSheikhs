@@ -11,7 +11,7 @@
               <div class="kind">@<span id="profile-username"></span></div>
               <h1 id="profile-name"></h1>
               <div class="entity-hero-meta">
-                <span id="profile-followers"></span><span>·</span><span id="profile-following"></span>
+                <span>{{ $listener->email }}</span>
               </div>
             </div>
           </div>
@@ -41,8 +41,6 @@
     document.getElementById("profile-avatar").src = CURRENT_USER.avatar;
     document.getElementById("profile-username").textContent = CURRENT_USER.username;
     document.getElementById("profile-name").textContent = CURRENT_USER.name;
-    document.getElementById("profile-followers").textContent = CURRENT_USER.followers + " followers";
-    document.getElementById("profile-following").textContent = CURRENT_USER.following + " following";
     document.getElementById("profile-bio").textContent = CURRENT_USER.bio;
     document.querySelector(".entity-hero-actions .btn-secondary").innerHTML = ICONS.edit + "<span>Edit Profile</span>";
 

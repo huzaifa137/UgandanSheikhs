@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\Listener\AccountController;
+use App\Http\Controllers\Listener\AuthController as ListenerAuthController;
 use App\Http\Middleware\LocalOnly;
 use App\Support\Permissions;
 use Illuminate\Http\Request;
@@ -13,14 +15,35 @@ Route::view('login', 'auth.login')->name('login');
 // Listener pages. They still show sample data; later patches give them controllers.
 foreach ([
     'discover', 'search', 'artist', 'album', 'track', 'playlist', 'books', 'book', 'reader',
-    'library', 'liked', 'following', 'history', 'downloads', 'offline', 'profile', 'settings', 'help',
+    'library', 'liked', 'following', 'history', 'downloads', 'offline', 'settings', 'help',
 ] as $page) {
     Route::view($page, $page)->name($page);
 }
 
-foreach (['register', 'forgot-password', 'reset-password', 'verify-email'] as $page) {
+foreach (['register', 'forgot-password', 'reset-password'] as $page) {
     Route::view($page, "auth.$page")->name($page);
 }
+Route::view('privacy', 'legal.privacy')->name('privacy');
+Route::view('terms', 'legal.terms')->name('terms');
+// Google Play asks for a web page where an account can be deleted.
+Route::view('delete-account', 'delete-account')->name('delete-account');
+
+// Listener accounts.
+Route::post('login', [ListenerAuthController::class, 'login'])->middleware('throttle:login')->name('login.attempt');
+Route::post('register', [ListenerAuthController::class, 'register'])->middleware('throttle:register')->name('register.store');
+Route::post('forgot-password', [ListenerAuthController::class, 'sendReset'])->middleware('throttle:mail')->name('password.email');
+Route::post('reset-password', [ListenerAuthController::class, 'reset'])->middleware('throttle:mail')->name('password.store');
+Route::get('email/verify/{id}/{hash}', [ListenerAuthController::class, 'verify'])
+    ->middleware(['signed', 'throttle:12,1'])->whereNumber('id')->name('verification.verify');
+
+Route::middleware('listener')->group(function () {
+    Route::view('verify-email', 'auth.verify-email')->name('verify-email');
+    Route::post('logout', [ListenerAuthController::class, 'logout'])->name('logout');
+    Route::post('email/resend', [ListenerAuthController::class, 'resendVerification'])->middleware('throttle:mail')->name('verification.send');
+    Route::post('account/delete', [AccountController::class, 'destroy'])->middleware('throttle:6,1')->name('account.destroy');
+    Route::view('profile', 'profile')->middleware('listener:verified')->name('profile');
+    Route::post('account', [AccountController::class, 'update'])->middleware(['listener:verified', 'throttle:10,1'])->name('account.update');
+});
 
 // Design reference sheet: development machines only.
 Route::view('states', 'states')->middleware(LocalOnly::class)->name('states');

@@ -39,12 +39,30 @@
 
           <div>
             <section class="settings-section active" data-section="account">
-              <h2>Account</h2><p class="desc">Update your profile information and password.</p>
-              <div class="field"><label>Display name</label><input class="input" value="Amina Nakato" /></div>
-              <div class="field"><label>Username</label><input class="input" value="aminanakato" /></div>
-              <div class="field"><label>Email</label><input class="input" value="amina@ugandansheikhs.dev" /></div>
-              <div class="field"><label>New password</label><input class="input" type="password" placeholder="Enter a new password" autocomplete="new-password" /></div>
-              <button class="btn btn-primary" onclick="toast('Account details saved','success')">Save Changes</button>
+              <h2>Account</h2>
+              @if (! $listener)
+                <p class="desc">Sign in to manage your profile. Listening and reading need no account.</p>
+                <a class="btn btn-primary" href="{{ url('login') }}">Sign In</a>
+              @elseif (! $listener->hasVerifiedEmail())
+                <p class="desc">Verify your e-mail to edit your profile.</p>
+                <a class="btn btn-primary" href="{{ url('verify-email') }}">Verify e-mail</a>
+              @else
+                <p class="desc">Update your profile information and password.</p>
+                <form data-ajax="account" data-wait="Saving…" novalidate>
+                  <div class="field"><label for="a-name">Display name</label><input class="input" id="a-name" name="name" value="{{ $listener->name }}" /></div>
+                  <div class="field"><label for="a-username">Username</label><input class="input" id="a-username" name="username" autocapitalize="none" value="{{ $listener->username }}" /></div>
+                  <div class="field"><label for="a-email">Email</label><input class="input" id="a-email" name="email" type="email" value="{{ $listener->email }}" /></div>
+                  <div class="field"><label for="a-password">New password</label><input class="input" id="a-password" name="password" type="password" placeholder="Leave empty to keep the current one" autocomplete="new-password" /></div>
+                  <div class="field"><label for="a-confirm">Confirm new password</label><input class="input" id="a-confirm" name="password_confirmation" type="password" autocomplete="new-password" /></div>
+                  <div class="field"><label for="a-current">Current password</label><input class="input" id="a-current" name="current_password" type="password" placeholder="Needed to change e-mail or password" autocomplete="current-password" /></div>
+                  <button class="btn btn-primary" type="submit">Save Changes</button>
+                </form>
+              @endif
+              @if ($listener)
+                <h3 style="margin-top:32px;color:var(--error);">Delete account</h3>
+                <p class="desc">Removes your account for good.</p>
+                @include('partials.listener.delete-form')
+              @endif
             </section>
 
             <section class="settings-section" data-section="appearance">
@@ -136,6 +154,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/password-toggle.js') }}" defer></script>
 @verbatim
 <script>
     initAppPage("");

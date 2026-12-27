@@ -6,10 +6,12 @@ Last updated: 2026-12-26 · Owner: Huzaiphar (Windows + PowerShell)
 
 ## Where we stopped (resume here)
 
-- **Patches 1 to 3** are applied and pushed (`4722bdd`); 14 tests passed on the owner's PC.
-- **Patch 4** (`patch-04-staff-logins.patch`) is delivered. It counts as done once, on the owner's PC, `php artisan migrate`,
-  `php artisan db:seed` and `php artisan test` pass and signing in works at `/admin/login`. Ask for that result first.
-- **Then:** patch 5, listener accounts (`docs/LARAVEL_PLAN.md`). Needs an SMTP mail service from the owner.
+- **Patches 1 to 4** are applied and pushed (`47fe532`); 29 tests passed on the owner's PC.
+- **Patch 5** (`patch-05-listener-accounts.patch`) is delivered. It counts as done once, on the owner's PC, `php artisan migrate`,
+  `php artisan db:seed` and `php artisan test` pass and register, verify, reset and delete work. Ask for that result first.
+- **Then:** patch 6, content tables and admin CRUD (`docs/LARAVEL_PLAN.md`).
+- **Still needed from the owner:** SMTP details and a support e-mail address (in `.env` only), and a read-through of the
+  drafted `/privacy` and `/terms` pages before launch.
 
 ## 1. What we are building
 
@@ -57,14 +59,14 @@ open the folder instead of the page. A test checks this.
 - [x] 2. Shared layouts (2026-12-26)
 - [x] 3. All pages into Blade (2026-12-26)
 - [x] 4. Staff logins, roles, audit log (2026-12-26)
-- [ ] 5. Listener accounts
+- [x] 5. Listener accounts
 - [ ] 6. Topics, sheikhs, series
 - [ ] 7. Lectures and audio
 - [ ] 8. Books and reader
 - [ ] 9. Likes, playlists, history, comments, moderation, notifications
 - [ ] 10. Featured, settings, deployment, median.co, Play testing
 
-**Next:** patch 5 (listener accounts).
+**Next:** patch 6 (content tables).
 
 ## 6. Known issues
 
@@ -80,6 +82,9 @@ open the folder instead of the page. A test checks this.
 
 ## 7. Update log
 
+- **2026-12-27** — Patch 5: listener register, sign-in by e-mail or username, per-device "Remember me", e-mail verification,
+  password reset, profile editing, account deletion (Settings and `/delete-account`), `/privacy`, `/terms`, `ListenerSeeder`.
+  Google and Apple placeholder buttons removed. Admin Users page still shows sample listeners until patch 9.
 - **2026-12-26** — Patch 4: `staff` and `audit_logs` tables; staff sign-in/out, idle timeout, temporary passwords with forced
   change; `staff` and `staff.page` middleware; roles in `App\Support\Permissions`; Staff & roles and Audit log use the server;
   `php artisan staff:create`; `StaffSeeder`; demo accounts and "Preview as another role" removed.

@@ -31,7 +31,11 @@
         <a class="menu-item" href="{{ url('settings') }}">@icon('settings')Settings</a>
         <a class="menu-item" href="{{ url('help') }}">@icon('help')Help</a>
         <div class="menu-divider"></div>
-        <a class="menu-item danger" href="{{ url('login') }}">@icon('logout')Sign Out</a>
+        @if ($listener ?? null)
+          <button type="button" class="menu-item danger" data-listener-logout>@icon('logout')Sign Out</button>
+        @else
+          <a class="menu-item" href="{{ url('login') }}">@icon('logout')Sign In</a>
+        @endif
       </div>
     </div>
   </div>

@@ -52,6 +52,8 @@ return [
     |
     */
 
+    'support_email' => env('SUPPORT_EMAIL', 'support@example.com'),
+
     'url' => env('APP_URL', 'http://localhost'),
 
     /*

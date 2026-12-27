@@ -71,7 +71,7 @@ menu, mini player and footer scripts are the shared bottom parts.
 audit log, `StaffSeeder` (test accounts above), `php artisan staff:create` for the first super admin. Demo accounts and "Preview as another role" removed.
 **Done when:** no admin page or action works without signing in with the right role.
 
-### 5. Listener accounts
+### 5. Listener accounts: done 2026-12-27
 Register, sign in, verify e-mail, forgot/reset password, profile, remember me, delete account (in the app and on a web
 page, which Google Play asks for), privacy policy and terms pages, `ListenerSeeder`.
 **Needs from owner:** an SMTP mail service.

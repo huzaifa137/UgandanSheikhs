@@ -16,9 +16,11 @@
   @include('partials.listener.mobile-nav')
   @include('partials.listener.overlays')
 
+  <script>window.LISTENER = {{ Illuminate\Support\Js::from(($listener ?? null)?->toClient()) }};</script>
   <script src="{{ asset('js/data.js') }}"></script>
   <script src="{{ asset('js/icons.js') }}"></script>
   <script src="{{ asset('js/shell.js') }}"></script>
   <script src="{{ asset('js/app.js') }}"></script>
+  <script src="{{ asset('js/account.js') }}"></script>
   @stack('scripts')
 @endsection
