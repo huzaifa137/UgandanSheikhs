@@ -18,6 +18,8 @@ class ListenerItem extends Model
 
         return [
             'id' => $user->id,
+            'collections' => Collection::where('user_id', $user->id)->latest('id')->get()
+                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'description' => $c->description, 'items' => $c->items, 'updated' => $c->updated_at->toIso8601String()])->all(),
             'likes' => $rows->get('like', collect())->pluck('ref')->all(),
             'follows' => $rows->get('follow', collect())->pluck('ref')->all(),
             'history' => $rows->get('history', collect())->take(200)

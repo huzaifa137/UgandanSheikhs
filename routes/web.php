@@ -11,6 +11,7 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Listener\AccountController;
 use App\Http\Controllers\Listener\EngagementController;
+use App\Http\Controllers\Listener\CollectionController;
 use App\Http\Controllers\Listener\AuthController as ListenerAuthController;
 use App\Http\Middleware\LocalOnly;
 use App\Support\Permissions;
@@ -58,6 +59,10 @@ Route::middleware('listener')->group(function () {
     Route::post('comments/{code}', [CommentController::class, 'store'])->middleware(['listener:verified', 'throttle:6,1'])->name('comments.store');
     Route::post('comment/{comment}/{action}', [CommentController::class, 'act'])->whereIn('action', ['report', 'block', 'delete'])
         ->middleware('throttle:20,1')->name('comments.act');
+    Route::middleware(['listener:verified', 'throttle:60,1'])->prefix('me/collections')->group(function () {
+        Route::post('/', [CollectionController::class, 'store'])->name('collections.store');
+        Route::post('{id}/{action}', [CollectionController::class, 'update'])->whereNumber('id')->whereIn('action', ['toggle', 'delete'])->name('collections.update');
+    });
     Route::view('verify-email', 'auth.verify-email')->name('verify-email');
     Route::post('logout', [ListenerAuthController::class, 'logout'])->name('logout');
     Route::post('email/resend', [ListenerAuthController::class, 'resendVerification'])->middleware('throttle:mail')->name('verification.send');

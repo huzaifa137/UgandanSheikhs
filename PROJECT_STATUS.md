@@ -34,6 +34,10 @@ Still to do from patch 9: playlists, search, notifications, suspending from the 
 reinstate, server-side banned words (a matching comment is held). Part 2 tests passed on the owner's PC.
 Still to do from patch 9: playlists, search, notifications, warnings on the server, unblock screen.
 
+**Patch 9, part 4 (`patch-09d-collections.patch`) delivered 2026-12-28:** private listener collections saved to the account.
+Search already works on the database lectures, sheikhs and series. Part 3 tests passed on the owner's PC.
+Still to do from patch 9: book search, notifications, renaming collections, warnings on the server, unblock screen.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.

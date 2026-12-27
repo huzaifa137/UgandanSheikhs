@@ -72,3 +72,42 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   load();
 });
+
+/* Collections: create, delete, and add or remove the lecture on screen. */
+document.addEventListener("DOMContentLoaded", () => {
+  if (!window.ME || !SERVER_KINDS.includes("track")) return;
+  const id = new URLSearchParams(location.search).get("id");
+  const post = (path, body) => fetch(`${ASSET_BASE}me/collections${path}`, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify(body || {}) });
+  const fail = (res) => toast(res.status === 403 ? "Verify your e-mail first" : "That was not saved", "warning");
+  document.getElementById("track-like-btn")?.insertAdjacentHTML("afterend", `<button type="button" class="btn btn-outline" id="add-collection">${ICONS.plus}<span>Add to collection</span></button>`);
+  document.addEventListener("click", async (e) => {
+    const create = e.target.closest("#create-playlist-modal .modal-actions button:not(.btn-ghost)");
+    const add = e.target.closest("#add-collection"), del = e.target.closest("#delete-playlist-btn");
+    if (!create && !add && !del) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (create) {
+      const name = document.getElementById("new-collection-name").value.trim();
+      if (!name) return toast("Give it a name", "warning");
+      const res = await post("", { name, description: document.querySelector("#create-playlist-modal textarea").value });
+      return res.ok ? location.reload() : fail(res);
+    }
+    if (del) {
+      if (!confirm("Delete this collection?")) return;
+      const res = await post(`/${String(id).replace("pl-", "")}/delete`);
+      return res.ok ? (location.href = "library#playlists") : fail(res);
+    }
+    const names = PLAYLISTS.map((p) => p.name);
+    const name = (prompt(`Type a collection name. A new name creates it.${names.length ? "\nYours: " + names.join(", ") : ""}`) || "").trim();
+    if (!name) return;
+    let target = PLAYLISTS.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (!target) {
+      const res = await post("", { name });
+      if (!res.ok) return fail(res);
+      target = { id: `pl-${(await res.json()).id}`, name, tracks: [] };
+      PLAYLISTS.push(target);
+    }
+    const res = await post(`/${target.id.replace("pl-", "")}/toggle`, { lecture: id });
+    if (!res.ok) return fail(res);
+    toast((await res.json()).added ? `Added to ${target.name}` : `Removed from ${target.name}`, "success");
+  }, true);
+});

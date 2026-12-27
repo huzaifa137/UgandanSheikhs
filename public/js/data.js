@@ -777,3 +777,12 @@ function featuredList(name, fallback) {
   return f.lists[name].map((id) => pool.find((x) => x.id === id)).filter(Boolean);
 }
 function featuredHero() { const f = AdminDB.get().featured; return f && f.hero ? ALBUMS.find((a) => a.id === f.hero) || null : null; }
+
+/* A signed-in listener's collections come from the account (window.ME). */
+if (window.ME && SERVER_KINDS.includes("track")) {
+  PLAYLISTS.splice(0, PLAYLISTS.length, ...window.ME.collections.map((c) => ({
+    id: `pl-${c.id}`, name: c.name.replace(/[<>"]/g, "’"), description: c.description.replace(/[<>"]/g, "’"),
+    kind: "personal", owner: CURRENT_USER.username, creator: "You", privacy: "Private", art: ART(`collection-${c.id}`, 700, 700),
+    updated: new Date(c.updated).toLocaleDateString(), tracks: c.items.map((i) => TRACKS.find((t) => t.id === i)).filter(Boolean),
+  })));
+}
