@@ -586,9 +586,9 @@ const BookAdminStore = {
    ===================================================================== */
 /* Topics, sheikhs and series come from the database (window.CATALOG, printed by the layouts).
    Lectures and books are still samples until their own tables arrive. */
-const SERVER_KINDS = window.CATALOG && window.CATALOG.ready ? ["artist", "album", "genre"] : [];
+const SERVER_KINDS = window.CATALOG && (window.CATALOG.ready || window.NO_SAMPLES) ? ["artist", "album", "genre"] : [];
 // Sample lectures stay until the first real one is uploaded.
-if (SERVER_KINDS.length && (window.CATALOG.lectures || []).length) SERVER_KINDS.push("track");
+if (SERVER_KINDS.length && ((window.CATALOG.lectures || []).length || window.NO_SAMPLES)) SERVER_KINDS.push("track");
 (function applyCatalog() {
   if (!SERVER_KINDS.length) return;
   const C = window.CATALOG, byId = (list) => new Map(list.map((x) => [x.id, x]));
@@ -600,7 +600,7 @@ if (SERVER_KINDS.length && (window.CATALOG.lectures || []).length) SERVER_KINDS.
 
   replace(GENRES, C.topics.map((t) => ({ ...t })));
   replace(ARTISTS, C.sheikhs.map((s) => {
-    const x = sampleSheikhs.get(s.id) || {};
+    const x = (!window.NO_SAMPLES && sampleSheikhs.get(s.id)) || {};
     return { genre: "Islamic Studies", followers: x.followers || "0", listeners: x.listeners || "0", cover: `${ASSET_BASE}img/pattern-cover.svg`, ...s, img: s.img ? ASSET_BASE + s.img : AVATAR(s.name, 400) };
   }));
   const sheikhs = byId(ARTISTS);
@@ -627,7 +627,7 @@ if (SERVER_KINDS.length && (window.CATALOG.lectures || []).length) SERVER_KINDS.
     replace(ADMIN_USERS, C.users.map((u) => ({ playlists: 0, downloads: 0, comments: (C.comments || []).filter((c) => String(c.userId) === u.id).length, ...u, avatar: AVATAR(u.name) })));
   }
   // The sample book stays until the first real one is uploaded.
-  if ((C.books || []).length) {
+  if ((C.books || []).length || window.NO_SAMPLES) {
     SERVER_KINDS.push("book");
     replace(BOOKS, C.books.map((b) => ({ subtitle: "", subtitleAr: "", authorAr: "", edition: "", format: "PDF", scanned: false, readers: 0, chapters: [], ...b, cover: b.cover ? ASSET_BASE + b.cover : ART(`book-${b.id}`, 400, 560) })));
   }
@@ -785,4 +785,10 @@ if (window.ME && SERVER_KINDS.includes("track")) {
     kind: "personal", owner: CURRENT_USER.username, creator: "You", privacy: "Private", art: ART(`collection-${c.id}`, 700, 700),
     updated: new Date(c.updated).toLocaleDateString(), tracks: c.items.map((i) => TRACKS.find((t) => t.id === i)).filter(Boolean),
   })));
+}
+
+/* Live site: nothing made up. */
+if (window.NO_SAMPLES) {
+  NOTIFICATIONS.length = 0;
+  if (!window.ME) PLAYLISTS.length = 0;
 }

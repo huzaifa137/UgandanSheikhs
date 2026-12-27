@@ -38,6 +38,11 @@ Still to do from patch 9: playlists, search, notifications, warnings on the serv
 Search already works on the database lectures, sheikhs and series. Part 3 tests passed on the owner's PC.
 Still to do from patch 9: book search, notifications, renaming collections, warnings on the server, unblock screen.
 
+**Patch 10, part 1 (`patch-10a-samples.patch`) delivered 2026-12-28:** `SAMPLE_DATA=false` hides sample content; sheikh page
+no longer breaks when there are no sheikhs. Upload, publish, play, like, comment and collection were run in headless Chromium.
+Still to do: featured lists and settings on the server, dashboard figures, backups, PHP 8.3+/Laravel 13, deploy guide, median.co.
+Waiting on the owner: which web host.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.

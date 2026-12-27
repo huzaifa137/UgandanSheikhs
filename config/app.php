@@ -2,6 +2,9 @@
 
 return [
 
+    // Made-up lectures, books and figures used while building. Off on the live site.
+    'sample_data' => (bool) env('SAMPLE_DATA', env('APP_ENV', 'production') !== 'production'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Name

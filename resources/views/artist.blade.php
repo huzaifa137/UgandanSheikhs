@@ -12,6 +12,10 @@
     initAppPage("");
     const params = new URLSearchParams(location.search);
     const artist = ARTISTS.find(a => a.id === params.get("id")) || ARTISTS[0];
+    if (!artist) {
+      document.getElementById("content").innerHTML = emptyStateHTML({ icon: "layers", title: "No sheikhs yet", body: "Sheikhs appear here once they are added." });
+      throw new Error("no-sheikh");
+    }
     const artistTracks = TRACKS.filter(t => t.artistId === artist.id).length ? TRACKS.filter(t => t.artistId === artist.id) : TRACKS.slice(0,8);
     const artistAlbums = ALBUMS.filter(a => a.artistId === artist.id).length ? ALBUMS.filter(a => a.artistId === artist.id) : ALBUMS.slice(0,3);
     const similar = ARTISTS.filter(a => a.genre === artist.genre && a.id !== artist.id).slice(0,6);
