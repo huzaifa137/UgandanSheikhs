@@ -27,7 +27,7 @@
           <div class="eyebrow">Featured book</div>
           <h2>${escapeHTML(featured.title)}</h2>
           <span class="ar-title ar" lang="ar">${featured.titleAr}</span>
-          <p>${escapeHTML(featured.subtitle)}. Taught by ${escapeHTML(sheikhOf(featured)?.name || "")}${featured.seriesIds.length ? ` in the series “${escapeHTML(ALBUMS.find((a) => a.id === featured.seriesIds[0]).title)}”` : ""}.</p>
+          <p>${escapeHTML(featured.subtitle)}. Taught by ${escapeHTML(sheikhOf(featured)?.name || "")}${ALBUMS.some((a) => a.id === featured.seriesIds[0]) ? ` in the series “${escapeHTML(ALBUMS.find((a) => a.id === featured.seriesIds[0]).title)}”` : ""}.</p>
           <div class="follow-actions">
             <a class="btn btn-primary" id="feat-read" href="${bookResumeHref(featured)}">${ICONS.book}<span></span></a>
             <a class="btn btn-secondary" href="book?id=${featured.id}">About this book</a>
@@ -53,6 +53,7 @@
     `;
 
     function paintFeatured() {
+      if (!featured) return;
       const p = BookShelf.progress(featured.id);
       document.querySelector("#feat-read span").textContent = p && printedOf(featured, p.page) >= 1 ? `Continue reading · p. ${printedOf(featured, p.page)}` : "Read now";
     }

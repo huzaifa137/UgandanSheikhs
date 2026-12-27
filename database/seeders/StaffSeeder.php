@@ -28,10 +28,12 @@ class StaffSeeder extends Seeder
             ['superadmin@example.test', 'Test Super Admin', 'super_admin', Staff::ACTIVE],
             ['editor@example.test', 'Test Editor', 'editor', Staff::ACTIVE],
             ['moderator@example.test', 'Test Moderator', 'moderator', Staff::ACTIVE],
+            ['sheikh@example.test', 'Test Sheikh Account', 'sheikh', Staff::ACTIVE],
             ['disabled.staff@example.test', 'Test Disabled Staff', 'editor', Staff::DISABLED],
         ] as [$email, $name, $role, $status]) {
             Staff::updateOrCreate(['email' => $email], [
                 'name' => $name, 'role' => $role, 'status' => $status,
+                'sheikh_ref' => $role === 'sheikh' ? 'hamza-kayiira' : null,
                 'password' => $password, 'must_change_password' => false,
             ]);
         }

@@ -6,12 +6,11 @@ Last updated: 2026-12-26 · Owner: Huzaiphar (Windows + PowerShell)
 
 ## Where we stopped (resume here)
 
-- **Patches 1 to 4** are applied and pushed (`47fe532`); 29 tests passed on the owner's PC.
-- **Patch 5** (`patch-05-listener-accounts.patch`) is delivered. It counts as done once, on the owner's PC, `php artisan migrate`,
-  `php artisan db:seed` and `php artisan test` pass and register, verify, reset and delete work. Ask for that result first.
-- **Then:** patch 6, content tables and admin CRUD (`docs/LARAVEL_PLAN.md`).
-- **Still needed from the owner:** SMTP details and a support e-mail address (in `.env` only), and a read-through of the
-  drafted `/privacy` and `/terms` pages before launch.
+- **Patches 1 to 5** are applied and pushed (`075e44f`); 41 tests passed on the owner's PC.
+- **Patch 6** (`patch-06-catalog.patch`) is delivered. It counts as done once, on the owner's PC, `php artisan migrate`,
+  `php artisan db:seed` and `php artisan test` pass and a sheikh added in the admin shows on the site. Ask for that result first.
+- **Then:** patch 7, lectures and audio (`docs/LARAVEL_PLAN.md`).
+- **Still needed from the owner:** SMTP details and a support e-mail address (in `.env` only), and a read-through of `/privacy` and `/terms`.
 
 ## 1. What we are building
 
@@ -60,13 +59,13 @@ open the folder instead of the page. A test checks this.
 - [x] 3. All pages into Blade (2026-12-26)
 - [x] 4. Staff logins, roles, audit log (2026-12-26)
 - [x] 5. Listener accounts
-- [ ] 6. Topics, sheikhs, series
+- [x] 6. Topics, sheikhs, series
 - [ ] 7. Lectures and audio
 - [ ] 8. Books and reader
 - [ ] 9. Likes, playlists, history, comments, moderation, notifications
 - [ ] 10. Featured, settings, deployment, median.co, Play testing
 
-**Next:** patch 6 (content tables).
+**Next:** patch 7 (lectures and audio).
 
 ## 6. Known issues
 
@@ -82,6 +81,9 @@ open the folder instead of the page. A test checks this.
 
 ## 7. Update log
 
+- **2026-12-27** — Patch 6: `topics`, `sheikhs`, `series` tables; admin create/edit/trash/restore with picture upload to
+  `public/uploads` (not in git: include it in backups); sheikh accounts limited to their own records; pages read `window.CATALOG`;
+  `CatalogSeeder`; `sheikh@example.test`. Lectures and books are still sample data (patches 7 and 8). Follower counts are sample figures.
 - **2026-12-27** — Patch 5: listener register, sign-in by e-mail or username, per-device "Remember me", e-mail verification,
   password reset, profile editing, account deletion (Settings and `/delete-account`), `/privacy`, `/terms`, `ListenerSeeder`.
   Google and Apple placeholder buttons removed. Admin Users page still shows sample listeners until patch 9.

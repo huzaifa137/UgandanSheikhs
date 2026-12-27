@@ -25,3 +25,4 @@ Thumbs.db
 *.jks
 *.keystore
 android/
+/public/uploads

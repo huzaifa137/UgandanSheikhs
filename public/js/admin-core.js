@@ -140,6 +140,31 @@
   const KIND_LABEL = { artist: "Sheikh", album: "Series", track: "Lecture", user: "User", comment: "Comment", book: "Book", genre: "Topic" };
   const rowLabel = (kind, r) => (!r ? "" : kind === "artist" || kind === "user" || kind === "genre" ? r.name : kind === "comment" ? `${r.user}: ${String(r.body).slice(0, 40)}…` : r.title);
 
+  /* Topics, sheikhs and series are saved on the server. The page updates at once; requests go one at a
+     time in order, and if the server refuses one, the page reloads to show what is really stored. */
+  const onServer = (kind) => SERVER_KINDS.includes(kind) || (["artist", "album", "genre"].includes(kind) && !!window.CATALOG);
+  const SENT = { artist: ["name", "city", "country", "bio", "status", "featured", "verified", "img"], album: ["title", "artistId", "genre", "type", "year", "description", "label", "copyright", "status", "featured", "art", "bookIds"], genre: ["name", "slug", "color"] };
+  const fields = (kind, obj) => Object.fromEntries(SENT[kind]
+    .filter((k) => obj[k] !== undefined && (!["img", "art"].includes(k) || /^data:image\/(jpeg|png|webp);base64,/.test(obj[k])))   // only newly chosen pictures
+    .map((k) => [k, obj[k]]));
+  let queue = Promise.resolve(), waiting = 0, failed = false;
+  window.addEventListener("beforeunload", (e) => { if (waiting && !failed) e.preventDefault(); });
+  function push(method, url, body) {
+    waiting++;
+    const done = queue.then(async () => {
+      if (failed) return { ok: false, data: {} };
+      const res = await AdminApi(method, url, body);
+      if (!res.ok) {
+        failed = true;
+        toast((res.data.errors && Object.values(res.data.errors)[0][0]) || res.data.message || "That was not saved.", "warning");
+        setTimeout(() => location.reload(), 2500);
+      }
+      return res;
+    }).finally(() => { waiting--; });
+    queue = done;
+    return done;
+  }
+
   const Admin = {
     KIND_LABEL,
     collection(kind) { return COLL()[kind] || []; },
@@ -151,9 +176,14 @@
       const before = {}; Object.keys(patch).forEach((k) => { before[k] = row[k]; });
       Object.assign(row, patch);
       const d = db();
-      if (d.created[kind] && d.created[kind].some((x) => x.id === id)) Object.assign(d.created[kind].find((x) => x.id === id), patch);
-      d.ent[kind][id] = { ...(d.ent[kind][id] || {}), ...patch };
-      save();
+      if (onServer(kind)) {
+        const body = fields(kind, patch);
+        if (Object.keys(body).length) push("PUT", `catalog/${kind}/${id}`, body);
+      } else {
+        if (d.created[kind] && d.created[kind].some((x) => x.id === id)) Object.assign(d.created[kind].find((x) => x.id === id), patch);
+        d.ent[kind][id] = { ...(d.ent[kind][id] || {}), ...patch };
+        save();
+      }
       if (opts.audit !== false) {
         const changed = Object.keys(patch).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(patch[k]));
         if (changed.length) Audit.log({ action: opts.action || "Edited", kind, id, label: rowLabel(kind, row), detail: changed.map((k) => `${k}: ${short(before[k])} → ${short(patch[k])}`).join("; ") });
@@ -185,6 +215,7 @@
         r._del = true;
         const t = { tid: uid("trs"), kind, id, label: rowLabel(kind, r), sub: kind === "track" || kind === "album" ? r.artist : kind === "book" ? r.author : kind === "comment" ? `on ${(TRACKS.find((x) => x.id === r.trackId) || {}).title || "a lecture"}` : "", at: new Date().toISOString(), by: (AdminAuth.me() || {}).name || "System" };
         d.trash.unshift(t); done.push(t);
+        if (onServer(kind)) push("DELETE", `catalog/${kind}/${id}`);
         Audit.log({ action: "Deleted", kind, id, label: t.label, detail: "Moved to trash", undo: { type: "restore", tid: t.tid } });
       });
       save();
@@ -195,6 +226,7 @@
       const t = d.trash[i]; if (t.purged) return false;
       d.trash.splice(i, 1);
       const r = this.find(t.kind, t.id); if (r) r._del = false;
+      if (onServer(t.kind)) push("POST", `catalog/${t.kind}/${t.id}/restore`);
       save();
       if (!opts.silent) Audit.log({ action: "Restored", kind: t.kind, id: t.id, label: t.label, detail: "Back from trash" });
       return true;
@@ -203,6 +235,7 @@
     purge(tid) {
       const d = db(), t = d.trash.find((x) => x.tid === tid); if (!t || t.purged) return false;
       t.purged = true; t.purgedAt = new Date().toISOString();
+      if (onServer(t.kind)) push("DELETE", `catalog/${t.kind}/${t.id}/force`);
       if (t.kind === "book") BookFiles.del(t.id).catch(() => {});
       save();
       Audit.log({ action: "Deleted forever", kind: t.kind, id: t.id, label: t.label });
@@ -212,17 +245,21 @@
     autoPurge() {
       const days = AdminSettings.get().security.trashDays; if (!days) return;
       const lim = Date.now() - days * 86400000; let n = 0;
-      db().trash.forEach((t) => { if (!t.purged && new Date(t.at).getTime() < lim) { t.purged = true; n++; } });
+      db().trash.forEach((t) => { if (!t.purged && !onServer(t.kind) && new Date(t.at).getTime() < lim) { t.purged = true; n++; } });
       if (n) { save(); Audit.log({ action: "Trash emptied automatically", kind: "trash", label: `${n} item${n === 1 ? "" : "s"} older than ${days} days`, who: { name: "System", role: "" } }); }
     },
     create(kind, obj) {
-      const d = db(); d.created[kind].push(obj); this.collection(kind).push(obj); obj._del = false;
+      const d = db(); this.collection(kind).push(obj); obj._del = false;
+      if (onServer(kind)) Object.defineProperty(obj, "saved", { value: push("POST", `catalog/${kind}`, { id: obj.id, ...fields(kind, obj) }) });
+      else d.created[kind].push(obj);
       Audit.log({ action: "Created", kind, id: obj.id, label: rowLabel(kind, obj) });
       return obj;
     },
     nextId(kind) {
       const pre = { artist: "", album: "alb-", track: "trk-", book: "book-" }[kind] || "";
       if (kind === "artist") return null;
+      // A sheikh account does not see other people's series, so counting up could clash.
+      if (kind === "album" && window.CATALOG) return `alb-${Date.now().toString(36)}`;
       const nums = this.collection(kind).map((x) => parseInt(String(x.id).replace(/\D+/g, ""), 10)).filter(Number.isFinite);
       return `${pre}${Math.max(0, ...nums) + 1}`;
     },

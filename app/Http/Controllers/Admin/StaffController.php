@@ -83,7 +83,7 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'min:3', 'max:100'],
             'email' => ['required', 'email', 'max:191', Rule::unique('staff', 'email')->ignore($staff)],
             'role' => ['required', Rule::in(array_keys(Permissions::ROLES))],
-            'sheikh_ref' => ['nullable', 'required_if:role,sheikh', 'string', 'max:100'],
+            'sheikh_ref' => ['nullable', 'required_if:role,sheikh', 'string', 'max:100', Rule::when($request->input('role') === 'sheikh', [Rule::exists('sheikhs', 'code')])],
             'status' => [$staff ? 'required' : 'prohibited', Rule::in([Staff::ACTIVE, Staff::DISABLED])],
         ], [
             'email.unique' => 'Another staff member already uses this email.',

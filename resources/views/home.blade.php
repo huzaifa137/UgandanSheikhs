@@ -117,6 +117,7 @@
         (function featuredCarousel() {
             const slides = (() => { const l = featuredList("albums", ALBUMS.slice(0, 5)).slice(); const h = featuredHero(); if (h) { const i = l.findIndex((x) => x.id === h.id); if (i > -1) l.splice(i, 1); l.unshift(h); } return l.length ? l.slice(0, 6) : ALBUMS.slice(0, 5); })();
             const hero = document.querySelector(".home-hero");
+            if (!slides.length) { hero.style.display = "none"; return; }   // no published series yet
             const dots = document.getElementById("hero-dots");
             let cur = 0, timer = null;
             dots.innerHTML = slides.map((s, i) => `<button type="button" role="tab" aria-label="Featured series ${i + 1}: ${escapeHTML(s.title)}" data-i="${i}"></button>`).join("");

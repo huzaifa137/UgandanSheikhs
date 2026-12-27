@@ -148,15 +148,19 @@
         email = $("n-email").value.trim();
         if (!/^\S+@\S+\.\S+$/.test(email)) { $("e-email").textContent = "Enter a valid email address."; return $("n-email").focus(); }
       }
+      const a = Admin.create("artist", { id, name, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", city: $("n-city").value.trim() || "Kampala", verified: false, featured: false, img: photo || AVATAR(name, 400), cover: `${ASSET_BASE}img/pattern-cover.svg`, bio: $("n-bio").value.trim() || `Lectures and reminders by ${name} on Islamic knowledge.`, status: $("n-status").value });
+      $("n-create").disabled = true;
+      const stored = a.saved ? (await a.saved).ok : true;
+      $("n-create").disabled = false;
+      if (!stored) return;
       let login = null;
       if (email) {
         const res = await AdminApi("POST", "staff", { name, email, role: "sheikh", sheikh_ref: id });
-        if (!res.ok) { $("e-email").textContent = res.data.errors?.email?.[0] || res.data.message || "The login could not be created."; return $("n-email").focus(); }
-        login = res.data;
+        if (res.ok) login = res.data;
+        else toast(res.data.errors?.email?.[0] || res.data.message || "The sheikh was added, but the login was not created.", "warning");
       }
-      const a = Admin.create("artist", { id, name, followers: "0", listeners: "0", genre: "Islamic Studies", country: "Uganda", city: $("n-city").value.trim() || "Kampala", verified: false, featured: false, img: photo || AVATAR(name, 400), cover: `${ASSET_BASE}img/pattern-cover.svg`, bio: $("n-bio").value.trim() || `Lectures and reminders by ${name} on Islamic knowledge.`, status: $("n-status").value });
       closeModals(); photo = null; $("n-name").value = ""; $("n-bio").value = ""; $("n-photo").value = ""; $("n-dz-text").textContent = "Drop a photo or click to choose";
-      toast(`${name} added${email ? " with a login" : ""}`, "success"); table.refresh();
+      toast(`${name} added${login ? " with a login" : ""}`, "success"); table.refresh();
       if (login) showTemporaryPassword(name, login.staff.email, login.password);
     });
     if (location.hash === "#add" && !$("add-btn").hidden) $("add-btn").click();

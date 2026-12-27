@@ -1,0 +1,423 @@
+{
+ "topics": [
+  {
+   "code": "tafsir",
+   "slug": "tafsir",
+   "name": "Qur'an & Tafsir",
+   "color": "#0E7F5C"
+  },
+  {
+   "code": "aqeedah",
+   "slug": "aqeedah",
+   "name": "Aqeedah",
+   "color": "#1D5FA8"
+  },
+  {
+   "code": "fiqh",
+   "slug": "fiqh",
+   "name": "Fiqh",
+   "color": "#9A7418"
+  },
+  {
+   "code": "hadith",
+   "slug": "hadith",
+   "name": "Hadith",
+   "color": "#7B3F9E"
+  },
+  {
+   "code": "seerah",
+   "slug": "seerah",
+   "name": "Seerah",
+   "color": "#0B7A75"
+  },
+  {
+   "code": "tazkiyah",
+   "slug": "tazkiyah",
+   "name": "Tazkiyah",
+   "color": "#B04A2E"
+  },
+  {
+   "code": "khutbah",
+   "slug": "khutbah",
+   "name": "Khutbah",
+   "color": "#3F4FB0"
+  },
+  {
+   "code": "family",
+   "slug": "family",
+   "name": "Family & Marriage",
+   "color": "#A63D6B"
+  },
+  {
+   "code": "youth",
+   "slug": "youth",
+   "name": "Youth",
+   "color": "#2F7D32"
+  },
+  {
+   "code": "ramadan",
+   "slug": "ramadan",
+   "name": "Ramadan",
+   "color": "#6B5A2E"
+  }
+ ],
+ "sheikhs": [
+  {
+   "code": "hamza-kayiira",
+   "name": "Hamza Kayiira",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Hamza Kayiira on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/hamza-kayiira.jpg"
+  },
+  {
+   "code": "imaam-kyeyune",
+   "name": "Imaam Kyeyune",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Imaam Kyeyune on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/imaam-kyeyune.jpg"
+  },
+  {
+   "code": "mazinga",
+   "name": "Mazinga",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Mazinga on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/mazinga.jpg"
+  },
+  {
+   "code": "mugendera",
+   "name": "Mugendera",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Mugendera on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/mugendera.jpg"
+  },
+  {
+   "code": "salim-bbosa",
+   "name": "Salim Bbosa",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Salim Bbosa on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/salim-bbosa.jpg"
+  },
+  {
+   "code": "sheikh-swiddiq-nasir",
+   "name": "Sheikh Swiddiq Nasir",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Sheikh Swiddiq Nasir on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/sheikh-swiddiq-nasir.jpg"
+  },
+  {
+   "code": "ssenjala",
+   "name": "Ssenjala",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Ssenjala on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/ssenjala.jpg"
+  },
+  {
+   "code": "swiddiq-nasir",
+   "name": "Swiddiq Nasir",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Swiddiq Nasir on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/swiddiq-nasir.jpg"
+  },
+  {
+   "code": "twantwawi",
+   "name": "Twantwawi",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Twantwawi on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/twantwawi.jpg"
+  },
+  {
+   "code": "kitti",
+   "name": "Kitti",
+   "city": "Kampala",
+   "country": "Uganda",
+   "bio": "Lectures and reminders by Kitti on Islamic knowledge, available to stream and download on Ugandan Sheikhs.",
+   "image": "img/sheikhs/kitti.jpg"
+  }
+ ],
+ "series": [
+  {
+   "code": "alb-1",
+   "sheikh": "hamza-kayiira",
+   "topic": "Aqeedah",
+   "title": "Foundations of Tawheed",
+   "type": "Short Series",
+   "year": 2021,
+   "description": "Foundations of Tawheed is a lecture series on Aqeedah by Hamza Kayiira, available to stream and download.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2021 Hamza Kayiira",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-2",
+   "sheikh": "imaam-kyeyune",
+   "topic": "Seerah",
+   "title": "Stories of the Prophets",
+   "type": "Series",
+   "year": 2022,
+   "description": "Stories of the Prophets is a lecture series on Seerah by Imaam Kyeyune, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2022 Imaam Kyeyune",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-3",
+   "sheikh": "mazinga",
+   "topic": "Qur'an & Tafsir",
+   "title": "Tafsir of Juz Amma",
+   "type": "Series",
+   "year": 2023,
+   "description": "Tafsir of Juz Amma is a lecture series on Qur'an & Tafsir by Mazinga, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2023 Mazinga",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-4",
+   "sheikh": "mugendera",
+   "topic": "Hadith",
+   "title": "The Forty Hadith",
+   "type": "Series",
+   "year": 2024,
+   "description": "The Forty Hadith is a lecture series on Hadith by Mugendera, available to stream and download.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2024 Mugendera",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-5",
+   "sheikh": "salim-bbosa",
+   "topic": "Fiqh",
+   "title": "Fiqh of Salah",
+   "type": "Series",
+   "year": 2025,
+   "description": "Fiqh of Salah is a lecture series on Fiqh by Salim Bbosa, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2025 Salim Bbosa",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-6",
+   "sheikh": "sheikh-swiddiq-nasir",
+   "topic": "Tazkiyah",
+   "title": "Purification of the Heart",
+   "type": "Series",
+   "year": 2026,
+   "description": "Purification of the Heart is a lecture series on Tazkiyah by Sheikh Swiddiq Nasir, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2026 Sheikh Swiddiq Nasir",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-7",
+   "sheikh": "ssenjala",
+   "topic": "Khutbah",
+   "title": "Friday Khutbah Highlights",
+   "type": "Short Series",
+   "year": 2021,
+   "description": "Friday Khutbah Highlights is a lecture series on Khutbah by Ssenjala, available to stream and download.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2021 Ssenjala",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-8",
+   "sheikh": "swiddiq-nasir",
+   "topic": "Family & Marriage",
+   "title": "Building a Muslim Home",
+   "type": "Series",
+   "year": 2022,
+   "description": "Building a Muslim Home is a lecture series on Family & Marriage by Swiddiq Nasir, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2022 Swiddiq Nasir",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-9",
+   "sheikh": "twantwawi",
+   "topic": "Youth",
+   "title": "Guidance for Muslim Youth",
+   "type": "Series",
+   "year": 2023,
+   "description": "Guidance for Muslim Youth is a lecture series on Youth by Twantwawi, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2023 Twantwawi",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-10",
+   "sheikh": "kitti",
+   "topic": "Ramadan",
+   "title": "Ramadan Reminders",
+   "type": "Single Lecture",
+   "year": 2024,
+   "description": "Ramadan Reminders is a lecture series on Ramadan by Kitti, available to stream and download.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2024 Kitti",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-11",
+   "sheikh": "hamza-kayiira",
+   "topic": "Seerah",
+   "title": "Lives of the Companions",
+   "type": "Series",
+   "year": 2025,
+   "description": "Lives of the Companions is a lecture series on Seerah by Hamza Kayiira, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2025 Hamza Kayiira",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-12",
+   "sheikh": "imaam-kyeyune",
+   "topic": "Qur'an & Tafsir",
+   "title": "Understanding Surah Al-Kahf",
+   "type": "Series",
+   "year": 2026,
+   "description": "Understanding Surah Al-Kahf is a lecture series on Qur'an & Tafsir by Imaam Kyeyune, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2026 Imaam Kyeyune",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-13",
+   "sheikh": "mazinga",
+   "topic": "Fiqh",
+   "title": "Fiqh of Zakah",
+   "type": "Short Series",
+   "year": 2021,
+   "description": "Fiqh of Zakah is a lecture series on Fiqh by Mazinga, available to stream and download.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2021 Mazinga",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-14",
+   "sheikh": "mugendera",
+   "topic": "Aqeedah",
+   "title": "Names and Attributes of Allah",
+   "type": "Series",
+   "year": 2022,
+   "description": "Names and Attributes of Allah is a lecture series on Aqeedah by Mugendera, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2022 Mugendera",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-15",
+   "sheikh": "salim-bbosa",
+   "topic": "Hadith",
+   "title": "Selected Hadith on Character",
+   "type": "Series",
+   "year": 2023,
+   "description": "Selected Hadith on Character is a lecture series on Hadith by Salim Bbosa, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2023 Salim Bbosa",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-16",
+   "sheikh": "sheikh-swiddiq-nasir",
+   "topic": "Tazkiyah",
+   "title": "Manners of the Muslim",
+   "type": "Series",
+   "year": 2024,
+   "description": "Manners of the Muslim is a lecture series on Tazkiyah by Sheikh Swiddiq Nasir, available to stream and download.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2024 Sheikh Swiddiq Nasir",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-17",
+   "sheikh": "ssenjala",
+   "topic": "Family & Marriage",
+   "title": "Rights of Parents and Spouses",
+   "type": "Series",
+   "year": 2025,
+   "description": "Rights of Parents and Spouses is a lecture series on Family & Marriage by Ssenjala, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2025 Ssenjala",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-18",
+   "sheikh": "swiddiq-nasir",
+   "topic": "Ramadan",
+   "title": "Fiqh of Fasting",
+   "type": "Series",
+   "year": 2026,
+   "description": "Fiqh of Fasting is a lecture series on Ramadan by Swiddiq Nasir, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2026 Swiddiq Nasir",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-19",
+   "sheikh": "twantwawi",
+   "topic": "Qur'an & Tafsir",
+   "title": "Lessons from Surah Yusuf",
+   "type": "Short Series",
+   "year": 2021,
+   "description": "Lessons from Surah Yusuf is a lecture series on Qur'an & Tafsir by Twantwawi, available to stream and download.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2021 Twantwawi",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-20",
+   "sheikh": "kitti",
+   "topic": "Youth",
+   "title": "Faith in a Modern World",
+   "type": "Series",
+   "year": 2022,
+   "description": "Faith in a Modern World is a lecture series on Youth by Kitti, available to stream and download.",
+   "publisher": "Independent",
+   "copyright": "© 2022 Kitti",
+   "image": null,
+   "book_ids": null
+  },
+  {
+   "code": "alb-21",
+   "sheikh": "ssenjala",
+   "topic": "Fiqh",
+   "title": "Explanation of Bidayat al-Mutafaqqih",
+   "type": "Series",
+   "year": 2026,
+   "description": "Ssenjala explains Bidayat al-Mutafaqqih lesson by lesson. Open the book beside each lecture and follow the pages as he teaches.",
+   "publisher": "Ugandan Sheikhs",
+   "copyright": "© 2026 Ssenjala",
+   "image": "img/books/bidayat-al-mutafaqqih.jpg",
+   "book_ids": [
+    "book-1"
+   ]
+  }
+ ]
+}

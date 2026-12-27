@@ -205,7 +205,7 @@ class StaffAuthTest extends TestCase
 
         $this->seed(StaffSeeder::class);
         $this->seed(StaffSeeder::class);
-        $this->assertDatabaseCount('staff', 4);
+        $this->assertDatabaseCount('staff', 5);
         $this->assertSame(Staff::DISABLED, Staff::where('email', 'disabled.staff@example.test')->value('status'));
 
         Staff::query()->delete();

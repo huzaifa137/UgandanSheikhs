@@ -86,8 +86,9 @@
         ] }],
         validate: (v) => { const e = {}; if (taken("name", v.name.trim(), r.id)) e.name = "Another topic already has this name."; if (!/^[a-z0-9-]+$/.test(v.slug)) e.slug = "Use lowercase letters, numbers and dashes."; else if (taken("slug", v.slug, r.id)) e.slug = "Another topic already uses this address."; return e; },
         onSave: (v) => {
-          const name = v.name.trim(); if (name !== r.name) cascadeRename(r.name, name);
+          const name = v.name.trim(), from = r.name;
           Admin.patch("genre", r.id, { name, slug: v.slug, color: v.color });
+          if (name !== from) cascadeRename(from, name);
           toast("Topic saved", "success"); table.refresh(); ctx.go(table._rows.findIndex((x) => x.id === r.id));
         },
       });

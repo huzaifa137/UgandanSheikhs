@@ -17,6 +17,7 @@
   @include('partials.listener.overlays')
 
   <script>window.LISTENER = {{ Illuminate\Support\Js::from(($listener ?? null)?->toClient()) }};</script>
+  <script>window.CATALOG = {{ Illuminate\Support\Js::from($catalog) }};</script>
   <script src="{{ asset('js/data.js') }}"></script>
   <script src="{{ asset('js/icons.js') }}"></script>
   <script src="{{ asset('js/shell.js') }}"></script>

@@ -12,6 +12,10 @@
     initAppPage("");
     const params = new URLSearchParams(location.search);
     const track = TRACKS.find(t => t.id === params.get("id")) || TRACKS[0];
+    if (!track) {   // no lectures published yet
+      document.getElementById("content").innerHTML = emptyStateHTML({ icon: "layers", title: "No lectures yet", body: "Lectures appear here once they are published." });
+      throw new Error("no-lecture");
+    }
     const artist = ARTISTS.find(a => a.id === track.artistId) || ARTISTS[0];
     const trackComments = COMMENTS.filter(c => c.trackId === track.id).length ? COMMENTS.filter(c => c.trackId === track.id) : COMMENTS.slice(0,6);
     const bars = Array.from({length:70},(_,i)=> 10 + Math.round(Math.sin(i*0.4)*18 + Math.random()*22));

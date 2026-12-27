@@ -12,6 +12,10 @@
     initAppPage("");
     const params = new URLSearchParams(location.search);
     const album = ALBUMS.find(a => a.id === params.get("id")) || ALBUMS[0];
+    if (!album) {   // nothing published yet
+      document.getElementById("content").innerHTML = emptyStateHTML({ icon: "layers", title: "No series yet", body: "Series appear here once they are published." });
+      throw new Error("no-series");
+    }
     const artist = ARTISTS.find(a => a.id === album.artistId) || ARTISTS[0];
     const albumTracks = album.tracks;
     const totalSecs = albumTracks.reduce((s,t)=>s+t.duration,0);

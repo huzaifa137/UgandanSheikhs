@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Listener\AccountController;
 use App\Http\Controllers\Listener\AuthController as ListenerAuthController;
@@ -67,6 +68,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // The upload page became the lecture editor.
         Route::get('tracks-upload', fn () => redirect()->route('admin.lecture-editor'));
+
+        // Topics, sheikhs and series. The controller checks what the role and owner allow.
+        Route::prefix('catalog/{kind}')->whereIn('kind', ['genre', 'artist', 'album'])->name('catalog.')->group(function () {
+            Route::post('/', [CatalogController::class, 'store'])->name('store');
+            Route::put('{code}', [CatalogController::class, 'update'])->name('update');
+            Route::delete('{code}', [CatalogController::class, 'destroy'])->name('destroy');
+            Route::post('{code}/restore', [CatalogController::class, 'restore'])->name('restore');
+            Route::delete('{code}/force', [CatalogController::class, 'purge'])->name('purge');
+        });
 
         Route::middleware('staff.page:roles')->prefix('staff')->name('staff.')->group(function () {
             Route::post('/', [StaffController::class, 'store'])->name('store');

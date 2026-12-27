@@ -532,7 +532,7 @@ if (typeof window.LISTENER !== "undefined") {
 }
 
 const STATE = {
-  currentTrack: TRACKS[3],
+  currentTrack: TRACKS[3] || TRACKS[0] || { id: "", title: "Nothing playing", artist: "", artistId: "", genre: "", duration: 0, art: ART("none") },
   isPlaying: false,
   online: true,
   queue: TRACKS.slice(4, 10),
@@ -584,6 +584,36 @@ const BookAdminStore = {
    Admin pages keep everything (including drafts and trashed rows) and read the flags instead.
    Laravel: each branch of this object maps to a table (see README, section "Admin").
    ===================================================================== */
+/* Topics, sheikhs and series come from the database (window.CATALOG, printed by the layouts).
+   Lectures and books are still samples until their own tables arrive. */
+const SERVER_KINDS = window.CATALOG && window.CATALOG.ready ? ["artist", "album", "genre"] : [];
+(function applyCatalog() {
+  if (!SERVER_KINDS.length) return;
+  const C = window.CATALOG, byId = (list) => new Map(list.map((x) => [x.id, x]));
+  const sampleSheikhs = byId(ARTISTS), sampleSeries = byId(ALBUMS);
+  const oldTopic = new Map(GENRES.map((g) => [g.slug, g.name])), renamed = new Map();
+  C.topics.forEach((t) => { if (oldTopic.has(t.id)) renamed.set(oldTopic.get(t.id), t.name); });
+  const replace = (list, rows) => list.splice(0, list.length, ...rows);
+  const keep = (list, test) => replace(list, list.filter(test));
+
+  replace(GENRES, C.topics.map((t) => ({ ...t })));
+  replace(ARTISTS, C.sheikhs.map((s) => {
+    const x = sampleSheikhs.get(s.id) || {};
+    return { genre: "Islamic Studies", followers: x.followers || "0", listeners: x.listeners || "0", cover: `${ASSET_BASE}img/pattern-cover.svg`, ...s, img: s.img ? ASSET_BASE + s.img : AVATAR(s.name, 400) };
+  }));
+  const sheikhs = byId(ARTISTS);
+  keep(TRACKS, (t) => sheikhs.has(t.artistId));
+  TRACKS.forEach((t) => { t.artist = sheikhs.get(t.artistId).name; t.genre = renamed.get(t.genre) || t.genre; });
+  keep(BOOKS, (b) => sheikhs.has(b.sheikhId));
+  BOOKS.forEach((b) => { b.topic = renamed.get(b.topic) || b.topic; });
+  const live = new Set(TRACKS);
+  replace(ALBUMS, C.series.filter((s) => sheikhs.has(s.artistId)).map((s) => {
+    const x = sampleSeries.get(s.id), n = /^alb-(\d+)$/.exec(s.id);
+    return { ...s, artist: sheikhs.get(s.artistId).name, art: s.art ? ASSET_BASE + s.art : ART(`series-${n ? n[1] - 1 : s.id}`, 700, 700), tracks: x ? x.tracks.filter((t) => live.has(t)) : [] };
+  }));
+  PLAYLISTS.forEach((p) => { p.tracks = p.tracks.filter((t) => live.has(t)); });
+})();
+
 const ADMIN_DB_KEY = "us_admin_db";
 const IS_ADMIN_PAGE = /\/admin\/[^/]*$/.test(location.pathname);
 const ADMIN_DEFAULTS = () => ({
@@ -607,6 +637,9 @@ const AdminDB = {
       try { o = JSON.parse(localStorage.getItem(ADMIN_DB_KEY) || "null"); } catch { o = null; }
       const d = ADMIN_DEFAULTS();
       this._o = { ...d, ...(o || {}), ent: { ...d.ent, ...((o && o.ent) || {}) }, created: { ...d.created, ...((o && o.created) || {}) }, mod: { ...d.mod, ...((o && o.mod) || {}) } };
+      // The database owns these now: drop anything an earlier version kept in this browser.
+      SERVER_KINDS.forEach((k) => { this._o.ent[k] = {}; this._o.created[k] = []; });
+      this._o.trash = this._o.trash.filter((t) => !SERVER_KINDS.includes(t.kind));
     }
     return this._o;
   },
@@ -651,6 +684,11 @@ const AdminDB = {
   Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r.status = r.status || (kind === "comment" ? "Approved" : kind === "user" ? "Active" : "Published"); }));
   const trashed = new Set(db.trash.map((x) => `${x.kind}:${x.id}`));
   Object.entries(COLL).forEach(([kind, list]) => list.forEach((r) => { r._del = trashed.has(`${kind}:${r.id}`); }));
+  SERVER_KINDS.forEach((kind) => COLL[kind].forEach((r) => {
+    if (!r.deletedAt) return;
+    r._del = true;
+    db.trash.push({ tid: `srv:${kind}:${r.id}`, kind, id: r.id, label: r.title || r.name, sub: r.artist || "", by: r.deletedBy || "", at: r.deletedAt });
+  }));
 
   // 5. listener pages only see live content
   if (!IS_ADMIN_PAGE) {

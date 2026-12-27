@@ -77,7 +77,7 @@ page, which Google Play asks for), privacy policy and terms pages, `ListenerSeed
 **Needs from owner:** an SMTP mail service.
 **Done when:** a new listener can register, verify, reset a password and delete the account.
 
-### 6. Core content: topics, sheikhs, series
+### 6. Core content: topics, sheikhs, series: done 2026-12-27
 Migrations, models, seeders from the sample data, admin create/edit/delete with image upload, sheikh accounts limited to
 their own records, listener pages read these from the database, sheikh test account added to `StaffSeeder`.
 **Done when:** a sheikh added in admin appears on the site.
