@@ -618,6 +618,11 @@ if (SERVER_KINDS.length && (window.CATALOG.lectures || []).length) SERVER_KINDS.
     ALBUMS.forEach((a) => { a.tracks = TRACKS.filter((t) => t.seriesId === a.id); });
     live.clear(); TRACKS.forEach((t) => live.add(t));
   }
+  // The sample book stays until the first real one is uploaded.
+  if ((C.books || []).length) {
+    SERVER_KINDS.push("book");
+    replace(BOOKS, C.books.map((b) => ({ subtitle: "", subtitleAr: "", authorAr: "", edition: "", format: "PDF", scanned: false, readers: 0, chapters: [], ...b, cover: b.cover ? ASSET_BASE + b.cover : ART(`book-${b.id}`, 400, 560) })));
+  }
   PLAYLISTS.forEach((p) => { p.tracks = p.tracks.filter((t) => live.has(t)); });
 })();
 

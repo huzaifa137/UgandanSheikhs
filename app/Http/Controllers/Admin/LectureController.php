@@ -32,7 +32,7 @@ class LectureController extends Controller
             'downloadable' => ['sometimes', 'boolean'],
             'featured' => ['sometimes', 'boolean'],
             // The extension and the detected content must both be audio.
-            'audio' => ['sometimes', 'file', 'extensions:mp3,m4a,wav,ogg,flac', 'mimes:mp3,m4a,mp4,wav,ogg,flac', 'max:204800'],
+            'audio' => ['sometimes', 'file', 'extensions:mp3,m4a,wav,ogg,flac', 'mimes:mp3,m4a,mp4,wav,ogg,flac', 'max:512000'],
         ]);
 
         if (isset($data['artistId'])) {

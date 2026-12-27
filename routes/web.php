@@ -3,7 +3,9 @@
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\Admin\LectureController;
+use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\AudioController;
+use App\Http\Controllers\BookFileController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Listener\AccountController;
 use App\Http\Controllers\Listener\AuthController as ListenerAuthController;
@@ -33,6 +35,9 @@ Route::view('delete-account', 'delete-account')->name('delete-account');
 
 Route::get('audio/{code}', [AudioController::class, 'stream'])->name('audio');
 Route::get('audio/{code}/download', [AudioController::class, 'download'])->middleware('throttle:30,1')->name('audio.download');
+
+Route::get('book-file/{code}', [BookFileController::class, 'read'])->name('book.file');
+Route::get('book-file/{code}/download', [BookFileController::class, 'download'])->middleware('throttle:30,1')->name('book.download');
 
 // Listener accounts.
 Route::post('login', [ListenerAuthController::class, 'login'])->middleware('throttle:login')->name('login.attempt');
@@ -82,6 +87,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('{code}', [LectureController::class, 'destroy'])->name('destroy');
             Route::post('{code}/restore', [LectureController::class, 'restore'])->name('restore');
             Route::delete('{code}/force', [LectureController::class, 'purge'])->name('purge');
+        });
+
+        Route::prefix('catalog/book')->name('book.')->group(function () {
+            Route::post('/', [BookController::class, 'save'])->name('store');
+            Route::put('{code}', [BookController::class, 'save'])->name('update');
+            Route::delete('{code}', [BookController::class, 'destroy'])->name('destroy');
+            Route::post('{code}/restore', [BookController::class, 'restore'])->name('restore');
+            Route::delete('{code}/force', [BookController::class, 'purge'])->name('purge');
         });
 
         // Topics, sheikhs and series. The controller checks what the role and owner allow.

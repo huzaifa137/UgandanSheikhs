@@ -89,7 +89,7 @@
      --------------------------------------------------------------- */
   const SETTING_DEFAULTS = () => ({
     branding: { siteName: "Ugandan Sheikhs", tagline: "Lectures, series and books from Uganda's sheikhs", supportEmail: "support@ugandansheikhs.dev", logo: "" },
-    uploads: { maxAudioMB: 200, maxPdfMB: 60, maxImageMB: 5, audioFormats: ["mp3", "m4a", "wav", "flac", "ogg"], requireReview: true },
+    uploads: { maxAudioMB: 500, maxPdfMB: 60, maxImageMB: 5, audioFormats: ["mp3", "m4a", "wav", "flac", "ogg"], requireReview: true },
     audio: { bitrate: 128, lowBandwidth: true, normalize: true, mono: false, downloadQuality: "standard" },
     maintenance: { on: false, title: "We'll be right back", message: "Ugandan Sheikhs is being updated. Please check back shortly.", until: "", allowAdmins: true },
     security: { timeoutMin: 30, trashDays: 30, confirmDestructive: true, minPassword: 10 },
@@ -143,7 +143,7 @@
   /* Topics, sheikhs and series are saved on the server. The page updates at once; requests go one at a
      time in order, and if the server refuses one, the page reloads to show what is really stored. */
   const onServer = (kind) => SERVER_KINDS.includes(kind) || (["artist", "album", "genre"].includes(kind) && !!window.CATALOG);
-  const SENT = { artist: ["name", "city", "country", "bio", "status", "featured", "verified", "img"], album: ["title", "artistId", "genre", "type", "year", "description", "label", "copyright", "status", "featured", "art", "bookIds"], genre: ["name", "slug", "color"], track: ["title", "artistId", "genre", "status", "featured", "downloadable"] };
+  const SENT = { artist: ["name", "city", "country", "bio", "status", "featured", "verified", "img"], album: ["title", "artistId", "genre", "type", "year", "description", "label", "copyright", "status", "featured", "art", "bookIds"], genre: ["name", "slug", "color"], track: ["title", "artistId", "genre", "status", "featured", "downloadable"], book: ["title", "titleAr", "author", "publisher", "topic", "level", "language", "description", "pageOffset", "status", "featured", "downloadable"] };
   const fields = (kind, obj) => Object.fromEntries(SENT[kind]
     .filter((k) => obj[k] !== undefined && (!["img", "art"].includes(k) || /^data:image\/(jpeg|png|webp);base64,/.test(obj[k])))   // only newly chosen pictures
     .map((k) => [k, obj[k]]));

@@ -34,7 +34,7 @@
           ${shelfButtonHTML(book, "btn btn-outline")}
           <button class="icon-btn btn-icon-only" id="share-btn" title="Copy link" aria-label="Copy link">${ICONS.share}</button>
           <button class="icon-btn btn-icon-only" title="More options" aria-label="More options" aria-haspopup="menu" data-menu="book:${book.id}">${ICONS.more}</button>`;
-        document.getElementById("dl-btn")?.addEventListener("click", () => { downloadBook(book); heroActions(); });
+        document.getElementById("dl-btn")?.addEventListener("click", () => { if (String(book.file).startsWith("/book-file/")) location.href = `${book.file}/download`; else { downloadBook(book); heroActions(); } });
         document.getElementById("share-btn").addEventListener("click", () => copyLink(`book?id=${book.id}`));
         document.getElementById("read-bar").innerHTML = p ? `
           <div class="meta"><span>${pct}% read · last page p. ${printed >= 1 ? printed : "–"}</span><span>${agoLabel(p.at)}</span></div>

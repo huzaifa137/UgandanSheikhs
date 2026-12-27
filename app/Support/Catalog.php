@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Book;
 use App\Models\Lecture;
 use App\Models\Series;
 use App\Models\Sheikh;
@@ -19,7 +20,7 @@ class Catalog
             ->whereIn('sheikh_id', $sheikhs->pluck('id'))->orderBy('id')->get();
 
         return self::shape(Topic::orderBy('id')->get(), $sheikhs, $series)
-            + ['lectures' => self::lectures(Lecture::live())];
+            + ['lectures' => self::lectures(Lecture::live()), 'books' => self::books(Book::live())];
     }
 
     /** Staff also get drafts and the trash. A sheikh account gets only its own records. */
@@ -38,8 +39,29 @@ class Catalog
             $lectures->whereHas('sheikh', fn ($q) => $q->withTrashed()->where('code', $staff->sheikh_ref));
         }
 
+        $books = Book::withTrashed();
+        if ($staff->role === 'sheikh') {
+            $books->whereHas('sheikh', fn ($q) => $q->withTrashed()->where('code', $staff->sheikh_ref));
+        }
+
         return self::shape(Topic::withTrashed()->orderBy('id')->get(), $sheikhs->get(), $series->get())
-            + ['lectures' => self::lectures($lectures)];
+            + ['lectures' => self::lectures($lectures), 'books' => self::books($books)];
+    }
+
+    private static function books($query): array
+    {
+        $series = Series::get(['code', 'book_ids']);
+
+        return $query->with(['sheikh', 'topic'])->orderByDesc('id')->get()->map(fn (Book $b) => [
+            'id' => $b->code, 'slug' => $b->code, 'title' => $b->title, 'titleAr' => $b->titleAr, 'author' => $b->author,
+            'publisher' => $b->publisher, 'language' => $b->language, 'dir' => $b->language === 'Arabic' ? 'rtl' : 'ltr',
+            'topic' => $b->topic?->name ?? '', 'level' => $b->level, 'description' => (string) $b->description,
+            'pages' => $b->pages, 'pageOffset' => $b->pageOffset, 'fileSize' => $b->fileSize,
+            'file' => route('book.file', $b->code, false), 'cover' => $b->cover, 'sheikhId' => $b->sheikh->code,
+            'seriesIds' => $series->filter(fn ($s) => in_array($b->code, $s->book_ids ?? []))->pluck('code')->values()->all(),
+            'status' => $b->status, 'downloadable' => $b->downloadable, 'featured' => $b->featured,
+            'downloads' => $b->downloads, 'added' => $b->created_at->format('M Y'),
+        ] + ($b->deleted_at ? ['deletedAt' => $b->deleted_at->toIso8601String(), 'deletedBy' => $b->deleted_by] : []))->all();
     }
 
     private static function lectures($query): array

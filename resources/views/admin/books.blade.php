@@ -370,6 +370,16 @@
       if (!title) { $("e-title").textContent = "Give the book a title."; return $("bk-title").focus(); }
       if (U.mode === "custom" && !U.custom) return toast("Choose your cover image, or switch to the PDF's first page", "warning");
       const sh = $("bk-sheikh").value; if (!sh) return toast("Choose a sheikh", "warning");
+      if (window.CATALOG) {
+        const body = new FormData();
+        Object.entries({ title, titleAr: $("bk-title-ar").value.trim(), author: $("bk-author").value.trim(), publisher: $("bk-publisher").value.trim(), language: $("bk-lang").value, topic: $("bk-topic").value, level: $("bk-level").value, description: $("bk-desc").value.trim(), pages: U.pages, pageOffset: Number($("bk-offset").value) || 0, sheikhId: sh, seriesId: $("bk-series").value, status: $("bk-published").checked ? "Published" : "Draft", downloadable: $("bk-download").checked ? 1 : 0, featured: $("bk-featured").checked ? 1 : 0, cover: (U.mode === "custom" ? U.custom : U.auto) || "" }).forEach(([k, v]) => body.append(k, v));
+        body.append("pdf", U.file);
+        toast("Uploading… keep this page open");
+        const res = await fetch("catalog/book", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content }, body }).catch(() => null);
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (!res || !res.ok) return toast((data.errors && Object.values(data.errors)[0][0]) || data.message || "That was not saved.", "warning");
+        return location.reload();
+      }
       const id = Admin.nextId("book");
       const review = sid && AdminSettings.get().uploads.requireReview && !AdminAuth.can("content.delete");
       const status = $("bk-published").checked && !review ? "Published" : "Draft";

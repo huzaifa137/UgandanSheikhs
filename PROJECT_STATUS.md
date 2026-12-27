@@ -17,6 +17,11 @@ publishing, download switch. Not yet tried on a phone. Set PHP `upload_max_files
 Still to do from patch 7: transcript, chapters, series reordering, book page links, play counts, draft preview.
 `storage/app/private/lectures` is not in git: include it in backups.
 
+**Patch 8 (`patch-08-books.patch`) delivered 2026-12-28:** books table, PDF and cover upload, streaming for the reader,
+server-side download switch; audio limit 500 MB (PHP: `upload_max_filesize=500M`, `post_max_size=520M`). Patch 7 tests passed
+on the owner's PC. Still to do from patch 8: chapters, lecture page links, replacing a PDF or cover, server-synced position,
+bookmarks and notes. `storage/app/private/books` is not in git: include it in backups.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.
@@ -65,7 +70,7 @@ open the folder instead of the page. A test checks this.
 - [x] 4. Staff logins, roles, audit log (2026-12-26)
 - [x] 5. Listener accounts
 - [x] 6. Topics, sheikhs, series
-- [ ] 7. Lectures and audio
+- [x] 7. Lectures and audio (some extras open)
 - [ ] 8. Books and reader
 - [ ] 9. Likes, playlists, history, comments, moderation, notifications
 - [ ] 10. Featured, settings, deployment, median.co, Play testing

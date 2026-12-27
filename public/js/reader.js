@@ -356,7 +356,7 @@
   $("rd-focus").addEventListener("click", () => { $("rd-tools").classList.remove("open"); setFocus(true); });
   $("rd-focus-exit").addEventListener("click", () => setFocus(false));
 
-  $("rd-download").addEventListener("click", () => downloadBook(book));
+  $("rd-download").addEventListener("click", () => (String(book.file).startsWith("/book-file/") ? (location.href = `${book.file}/download`) : downloadBook(book)));
   $("rd-share").addEventListener("click", async () => {
     const printed = printedOfPdf(current);
     const href = `reader?id=${book.id}&page=${printed >= 1 ? printed : 1}`;
