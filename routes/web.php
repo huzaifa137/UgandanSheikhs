@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\Admin\LectureController;
+use App\Http\Controllers\Admin\ModerationController;
 use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\AudioController;
 use App\Http\Controllers\BookFileController;
@@ -112,6 +113,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('restore', 'moderate');
             Route::delete('force', 'moderate');
         });
+
+        Route::put('catalog/user/{user}', [ModerationController::class, 'listener'])->whereNumber('user');
+        Route::match(['post', 'delete'], 'words', [ModerationController::class, 'word']);
 
         // Topics, sheikhs and series. The controller checks what the role and owner allow.
         Route::prefix('catalog/{kind}')->whereIn('kind', ['genre', 'artist', 'album'])->name('catalog.')->group(function () {

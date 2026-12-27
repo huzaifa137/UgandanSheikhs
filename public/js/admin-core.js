@@ -143,7 +143,7 @@
   /* Topics, sheikhs and series are saved on the server. The page updates at once; requests go one at a
      time in order, and if the server refuses one, the page reloads to show what is really stored. */
   const onServer = (kind) => SERVER_KINDS.includes(kind) || (["artist", "album", "genre"].includes(kind) && !!window.CATALOG);
-  const SENT = { comment: ["status"], artist: ["name", "city", "country", "bio", "status", "featured", "verified", "img"], album: ["title", "artistId", "genre", "type", "year", "description", "label", "copyright", "status", "featured", "art", "bookIds"], genre: ["name", "slug", "color"], track: ["title", "artistId", "genre", "status", "featured", "downloadable"], book: ["title", "titleAr", "author", "publisher", "topic", "level", "language", "description", "pageOffset", "status", "featured", "downloadable"] };
+  const SENT = { user: ["status"], comment: ["status"], artist: ["name", "city", "country", "bio", "status", "featured", "verified", "img"], album: ["title", "artistId", "genre", "type", "year", "description", "label", "copyright", "status", "featured", "art", "bookIds"], genre: ["name", "slug", "color"], track: ["title", "artistId", "genre", "status", "featured", "downloadable"], book: ["title", "titleAr", "author", "publisher", "topic", "level", "language", "description", "pageOffset", "status", "featured", "downloadable"] };
   const fields = (kind, obj) => Object.fromEntries(SENT[kind]
     .filter((k) => obj[k] !== undefined && (!["img", "art"].includes(k) || /^data:image\/(jpeg|png|webp);base64,/.test(obj[k])))   // only newly chosen pictures
     .map((k) => [k, obj[k]]));
@@ -809,9 +809,9 @@
      --------------------------------------------------------------- */
   const DEFAULT_BANNED = ["idiot", "stupid", "kafir", "hate you", "shut up", "fool"];
   const Mod = {
-    banned() { const d = db(); if (!d.mod.bannedSet) { d.mod.banned = DEFAULT_BANNED.slice(); d.mod.bannedSet = true; save(); } return d.mod.banned; },
-    addWord(w) { w = w.trim().toLowerCase(); if (!w) return false; const l = this.banned(); if (l.includes(w)) return false; l.push(w); save(); Audit.log({ action: "Added banned word", kind: "moderation", label: w }); return true; },
-    removeWord(w) { const d = db(), l = this.banned(), i = l.indexOf(w); if (i < 0) return; l.splice(i, 1); save(); Audit.log({ action: "Removed banned word", kind: "moderation", label: w }); },
+    banned() { if (window.CATALOG && window.CATALOG.banned) return window.CATALOG.banned; const d = db(); if (!d.mod.bannedSet) { d.mod.banned = DEFAULT_BANNED.slice(); d.mod.bannedSet = true; save(); } return d.mod.banned; },
+    addWord(w) { w = w.trim().toLowerCase(); if (!w) return false; const l = this.banned(); if (l.includes(w)) return false; l.push(w); save(); if (window.CATALOG && window.CATALOG.banned) AdminApi("POST", "words", { word: w }).then((r) => { if (!r.ok) toast("The word was not saved on the server", "warning"); }); Audit.log({ action: "Added banned word", kind: "moderation", label: w }); return true; },
+    removeWord(w) { const d = db(), l = this.banned(), i = l.indexOf(w); if (i < 0) return; l.splice(i, 1); save(); if (window.CATALOG && window.CATALOG.banned) AdminApi("DELETE", "words", { word: w }).then((r) => { if (!r.ok) toast("The word was not removed on the server", "warning"); }); Audit.log({ action: "Removed banned word", kind: "moderation", label: w }); },
     hits(text) { const t = String(text).toLowerCase(); return this.banned().filter((w) => t.includes(w)); },
     highlight(text) {
       const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

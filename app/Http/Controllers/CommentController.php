@@ -27,7 +27,8 @@ class CommentController extends Controller
             'body' => ['required', 'string', 'max:1000'],
             'parent' => ['nullable', Rule::exists('comments', 'id')->where('lecture_id', $lecture->id)->whereNull('parent_id')->whereNull('deleted_at')],
         ]);
-        Comment::create(['user_id' => $request->attributes->get('listener')->id, 'lecture_id' => $lecture->id, 'parent_id' => $data['parent'] ?? null, 'body' => $data['body']]);
+        Comment::create(['user_id' => $request->attributes->get('listener')->id, 'lecture_id' => $lecture->id, 'parent_id' => $data['parent'] ?? null, 'body' => $data['body'],
+            'status' => \App\Models\BannedWord::foundIn($data['body']) ? 'Pending' : 'Approved']);
 
         return response()->json(['ok' => true], 201);
     }

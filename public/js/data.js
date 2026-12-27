@@ -622,6 +622,10 @@ if (SERVER_KINDS.length && (window.CATALOG.lectures || []).length) SERVER_KINDS.
     SERVER_KINDS.push("comment");
     replace(COMMENTS, C.comments.map((c) => ({ ...c, avatar: AVATAR(c.user) })));
   }
+  if (C.users) {
+    SERVER_KINDS.push("user");
+    replace(ADMIN_USERS, C.users.map((u) => ({ playlists: 0, downloads: 0, comments: (C.comments || []).filter((c) => String(c.userId) === u.id).length, ...u, avatar: AVATAR(u.name) })));
+  }
   // The sample book stays until the first real one is uploaded.
   if ((C.books || []).length) {
     SERVER_KINDS.push("book");

@@ -44,8 +44,14 @@ class Catalog
             $books->whereHas('sheikh', fn ($q) => $q->withTrashed()->where('code', $staff->sheikh_ref));
         }
 
+        $people = \App\Support\Permissions::can($staff->role, 'users.view')
+            ? ['users' => \App\Models\User::latest('id')->limit(2000)->get()->map(fn ($u) => [
+                'id' => (string) $u->id, 'name' => strtr($u->name, ['<' => '‹', '>' => '›', '"' => '”']), 'email' => $u->email,
+                'status' => $u->status, 'joined' => $u->created_at->format('M Y'),
+            ])->all()] : [];
+
         return self::shape(Topic::withTrashed()->orderBy('id')->get(), $sheikhs->get(), $series->get())
-            + ['lectures' => self::lectures($lectures), 'books' => self::books($books), 'comments' => \App\Models\Comment::withTrashed()->with(['user', 'lecture'])
+            + $people + ['banned' => \App\Models\BannedWord::orderBy('word')->pluck('word')->all()] + ['lectures' => self::lectures($lectures), 'books' => self::books($books), 'comments' => \App\Models\Comment::withTrashed()->with(['user', 'lecture'])
                 ->when($staff->role === 'sheikh', fn ($q) => $q->whereHas('lecture.sheikh', fn ($s) => $s->where('code', $staff->sheikh_ref)))
                 ->latest('id')->limit(1000)->get()->map(fn ($c) => $c->toClient()
                     + ($c->deleted_at ? ['deletedAt' => $c->deleted_at->toIso8601String()] : []))->all()];

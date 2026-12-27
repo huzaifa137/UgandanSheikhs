@@ -30,6 +30,10 @@ Still to do from patch 9: playlists, search, comments and replies, reports, mode
 approve / reject / hide. Part 1 tests passed on the owner's PC.
 Still to do from patch 9: playlists, search, notifications, suspending from the admin, server-side banned words, unblock screen.
 
+**Patch 9, part 3 (`patch-09c-moderation.patch`) delivered 2026-12-28:** real listeners on the admin Users page, suspend and
+reinstate, server-side banned words (a matching comment is held). Part 2 tests passed on the owner's PC.
+Still to do from patch 9: playlists, search, notifications, warnings on the server, unblock screen.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.
