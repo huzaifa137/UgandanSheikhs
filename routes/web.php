@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\LectureController;
 use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\AudioController;
 use App\Http\Controllers\BookFileController;
+use App\Http\Controllers\CommentController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Listener\AccountController;
 use App\Http\Controllers\Listener\EngagementController;
@@ -40,6 +41,8 @@ Route::get('audio/{code}/download', [AudioController::class, 'download'])->middl
 Route::get('book-file/{code}', [BookFileController::class, 'read'])->name('book.file');
 Route::get('book-file/{code}/download', [BookFileController::class, 'download'])->middleware('throttle:30,1')->name('book.download');
 
+Route::get('comments/{code}', [CommentController::class, 'index'])->name('comments');
+
 // Listener accounts.
 Route::post('login', [ListenerAuthController::class, 'login'])->middleware('throttle:login')->name('login.attempt');
 Route::post('register', [ListenerAuthController::class, 'register'])->middleware('throttle:register')->name('register.store');
@@ -51,6 +54,9 @@ Route::get('email/verify/{id}/{hash}', [ListenerAuthController::class, 'verify']
 Route::middleware('listener')->group(function () {
     Route::post('me/{kind}/{ref}', [EngagementController::class, 'save'])->whereIn('kind', ['like', 'follow', 'history'])
         ->middleware('throttle:120,1')->name('me.save');
+    Route::post('comments/{code}', [CommentController::class, 'store'])->middleware(['listener:verified', 'throttle:6,1'])->name('comments.store');
+    Route::post('comment/{comment}/{action}', [CommentController::class, 'act'])->whereIn('action', ['report', 'block', 'delete'])
+        ->middleware('throttle:20,1')->name('comments.act');
     Route::view('verify-email', 'auth.verify-email')->name('verify-email');
     Route::post('logout', [ListenerAuthController::class, 'logout'])->name('logout');
     Route::post('email/resend', [ListenerAuthController::class, 'resendVerification'])->middleware('throttle:mail')->name('verification.send');
@@ -98,6 +104,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('{code}', [BookController::class, 'destroy'])->name('destroy');
             Route::post('{code}/restore', [BookController::class, 'restore'])->name('restore');
             Route::delete('{code}/force', [BookController::class, 'purge'])->name('purge');
+        });
+
+        Route::controller(CommentController::class)->prefix('catalog/comment/{id}')->whereNumber('id')->group(function () {
+            Route::put('/', 'moderate');
+            Route::delete('/', 'moderate');
+            Route::post('restore', 'moderate');
+            Route::delete('force', 'moderate');
         });
 
         // Topics, sheikhs and series. The controller checks what the role and owner allow.

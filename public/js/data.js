@@ -618,6 +618,10 @@ if (SERVER_KINDS.length && (window.CATALOG.lectures || []).length) SERVER_KINDS.
     ALBUMS.forEach((a) => { a.tracks = TRACKS.filter((t) => t.seriesId === a.id); });
     live.clear(); TRACKS.forEach((t) => live.add(t));
   }
+  if (C.comments && SERVER_KINDS.includes("track")) {
+    SERVER_KINDS.push("comment");
+    replace(COMMENTS, C.comments.map((c) => ({ ...c, avatar: AVATAR(c.user) })));
+  }
   // The sample book stays until the first real one is uploaded.
   if ((C.books || []).length) {
     SERVER_KINDS.push("book");

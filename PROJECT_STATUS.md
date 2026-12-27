@@ -26,6 +26,10 @@ bookmarks and notes. `storage/app/private/books` is not in git: include it in ba
 position saved to the listener account. Patch 8 tests passed on the owner's PC.
 Still to do from patch 9: playlists, search, comments and replies, reports, moderation, notifications.
 
+**Patch 9, part 2 (`patch-09b-comments.patch`) delivered 2026-12-28:** comments and replies, report, block, moderator
+approve / reject / hide. Part 1 tests passed on the owner's PC.
+Still to do from patch 9: playlists, search, notifications, suspending from the admin, server-side banned words, unblock screen.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.

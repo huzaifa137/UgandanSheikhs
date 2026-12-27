@@ -45,7 +45,10 @@ class Catalog
         }
 
         return self::shape(Topic::withTrashed()->orderBy('id')->get(), $sheikhs->get(), $series->get())
-            + ['lectures' => self::lectures($lectures), 'books' => self::books($books)];
+            + ['lectures' => self::lectures($lectures), 'books' => self::books($books), 'comments' => \App\Models\Comment::withTrashed()->with(['user', 'lecture'])
+                ->when($staff->role === 'sheikh', fn ($q) => $q->whereHas('lecture.sheikh', fn ($s) => $s->where('code', $staff->sheikh_ref)))
+                ->latest('id')->limit(1000)->get()->map(fn ($c) => $c->toClient()
+                    + ($c->deleted_at ? ['deletedAt' => $c->deleted_at->toIso8601String()] : []))->all()];
     }
 
     private static function books($query): array

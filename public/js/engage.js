@@ -36,3 +36,39 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.addEventListener("lecture:loaded", draw);
 });
+
+/* Comments on a lecture page. */
+document.addEventListener("DOMContentLoaded", () => {
+  const list = document.getElementById("comment-list"), code = new URLSearchParams(location.search).get("id");
+  if (!list || !SERVER_KINDS.includes("track") || !code) return;
+  document.getElementById("comment-sort")?.remove();
+  const me = window.ME, csrf = () => document.querySelector('meta[name="csrf-token"]').content;
+  const post = (path, body) => fetch(`${ASSET_BASE}${path}`, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": csrf() }, body: JSON.stringify(body || {}) });
+  const esc = (x) => String(x).replace(/&/g, "&amp;");
+  let parent = null;
+  list.insertAdjacentHTML("beforebegin", me ? `<div style="max-width:640px"><textarea class="textarea" id="c-body" rows="3" maxlength="1000" placeholder="Add a comment"></textarea><button class="btn btn-primary btn-sm" id="c-send">Post</button></div>` : `<p><a href="login">Sign in</a> to comment.</p>`);
+  const item = (c) => `<div style="padding:12px 0 12px ${c.parent ? 32 : 0}px;border-bottom:1px solid var(--border-subtle)"><strong>${esc(c.user)}</strong> <span class="text-tertiary">${c.time}</span><p style="margin:4px 0 8px">${esc(c.body)}</p>${me ? `<div class="flex gap-16" data-c="${c.id}" style="font-size:12px">${c.parent ? "" : `<button data-a="reply">Reply</button>`}${c.userId === me.id ? `<button data-a="delete">Delete</button>` : `<button data-a="report">Report</button><button data-a="block">Block user</button>`}</div>` : ""}</div>`;
+  async function load() {
+    const res = await fetch(`${ASSET_BASE}comments/${code}`, { headers: { Accept: "application/json" } });
+    if (!res.ok) return;
+    const all = await res.json();
+    list.innerHTML = all.filter((c) => !c.parent).map((c) => item(c) + all.filter((r) => r.parent === c.id).reverse().map(item).join("")).join("") || "<p>No comments yet.</p>";
+  }
+  document.getElementById("c-send")?.addEventListener("click", async () => {
+    const box = document.getElementById("c-body");
+    if (!box.value.trim()) return;
+    const res = await post(`comments/${code}`, { body: box.value, parent });
+    if (!res.ok) return toast(res.status === 403 ? "Verify your e-mail first" : "That was not posted", "warning");
+    box.value = ""; box.placeholder = "Add a comment"; parent = null; load();
+  });
+  list.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-a]");
+    if (!b) return;
+    const id = b.parentElement.dataset.c, a = b.dataset.a;
+    if (a === "reply") { parent = id; const box = document.getElementById("c-body"); box.placeholder = "Write your reply"; box.focus(); return; }
+    const res = await post(`comment/${id}/${a}`);
+    toast(res.ok ? { report: "Reported. A moderator will look.", block: "You will not see this person's comments", delete: "Deleted" }[a] : "That did not work", res.ok ? "success" : "warning");
+    load();
+  });
+  load();
+});

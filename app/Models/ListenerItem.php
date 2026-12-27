@@ -17,6 +17,7 @@ class ListenerItem extends Model
         $rows = self::where('user_id', $user->id)->latest('updated_at')->latest('id')->get()->groupBy('kind');
 
         return [
+            'id' => $user->id,
             'likes' => $rows->get('like', collect())->pluck('ref')->all(),
             'follows' => $rows->get('follow', collect())->pluck('ref')->all(),
             'history' => $rows->get('history', collect())->take(200)
