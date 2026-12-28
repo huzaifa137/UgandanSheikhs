@@ -6,11 +6,36 @@ Last updated: 2026-12-26 · Owner: Huzaiphar (Windows + PowerShell)
 
 ## Where we stopped (resume here)
 
-- **Patches 1 to 5** are applied and pushed (`075e44f`); 41 tests passed on the owner's PC.
-- **Patch 6** (`patch-06-catalog.patch`) is delivered. It counts as done once, on the owner's PC, `php artisan migrate`,
-  `php artisan db:seed` and `php artisan test` pass and a sheikh added in the admin shows on the site. Ask for that result first.
-- **Then:** patch 7, lectures and audio (`docs/LARAVEL_PLAN.md`).
-- **Still needed from the owner:** SMTP details and a support e-mail address (in `.env` only), and a read-through of `/privacy` and `/terms`.
+- **Patches 1 to 10c** are applied and pushed (`34b5a82`). **10d** (`patch-10d-demo-data.patch`) adds the demo data below.
+- **Next:** save curated playlists, featured lists, settings and listener warnings on the server (today browser only).
+- **Then:** dashboard figures, backups, PHP 8.3+ and Laravel 13, deploy guide, median.co. Waiting on the owner: which web host, SMTP and support e-mail.
+
+### Demo data (local only, safe to run again)
+
+    php artisan migrate
+    php artisan db:seed --class=DemoSeeder
+
+Every account uses `SEED_PASSWORD` from your `.env`.
+
+| Sign in at | Account |
+|---|---|
+| `/login` | `listener@example.test`, `second@example.test`, `unverified@example.test`, `suspended@example.test` |
+| `/admin/login` | `superadmin@example.test`, `editor@example.test`, `moderator@example.test`, `sheikh@example.test`, `disabled.staff@example.test` |
+
+Seeded: Demo Test Series; a published, a draft and a scheduled lecture (90 second tone); Demo Test Book (6 pages);
+for `listener` a like, history, follow and collection; approved, reply, reported, held and trashed comments;
+banned word `badword`; a trashed sheikh and topic.
+
+Not seedable (stored in the browser): shelf, bookmarks, notes, curated playlists, featured lists, settings, warnings.
+
+### Browser checks already passed (2026-12-28)
+
+Listener: register, verify, reset password, sign in and out, profile, delete account, play, resume, like, follow, search,
+comment, reply, report, block, collections, shelf, book reader, bookmarks, notes, downloads of audio and PDF.
+Admin: add, edit, trash, restore and delete forever for sheikhs and topics; the same except add for series, lectures and
+books (add tested for series, lecture, book); comments, banned words, suspend, reinstate, delete listener, staff add and remove.
+Not tested: bulk content actions, picture or cover replacement, exports, scheduled publishing going live, sheikh login created
+with a new sheikh, a phone, real e-mail.
 
 **Patch 7 (`patch-07-lectures.patch`) delivered 2026-12-28:** lectures table, audio upload, streaming with seek, scheduled
 publishing, download switch. Not yet tried on a phone. Set PHP `upload_max_filesize=200M`, `post_max_size=210M`.
