@@ -27,10 +27,19 @@ class EngagementTest extends TestCase
         $me = ListenerItem::forClient($user);
         $this->assertSame(['lec-1'], $me['likes']);
         $this->assertSame(['a'], $me['follows']);
+        // Saves like these must not use up the much smaller comment limit.
+        for ($i = 0; $i < 8; $i++) {
+            $this->postJson('/me/history/lec-1', ['position' => 120])->assertOk();
+        }
+        $this->assertNotSame(429, $this->postJson('/comments/lec-1', ['body' => 'Salaam'])->status());
         $this->assertSame(120, $me['history'][0]['pos']);
         $this->get('/liked')->assertOk()->assertSee('window.ME', false);
 
         $this->postJson('/me/like/lec-1', ['on' => false])->assertOk();
         $this->assertSame([], ListenerItem::forClient($user)['likes']);
+
+        $this->postJson('/me/history/all', ['on' => false])->assertOk();
+        $this->assertSame([], ListenerItem::forClient($user)['history']);
+        $this->assertSame(['a'], ListenerItem::forClient($user)['follows']);
     }
 }

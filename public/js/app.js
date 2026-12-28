@@ -429,7 +429,7 @@ function lectureMenuSpec(t, anchor) {
   return {
     title: t.title, subtitle: `${t.artist}${series ? " · " + series.title : ""}`, art: t.art,
     items: [
-      { icon: "play", label: "Play now", onClick: () => toast(`Playing ${t.title}`) },
+      { icon: "play", label: "Play now", onClick: () => window.playLecture?.(t.id) || toast(`Playing ${t.title}`) },
       { icon: "queue", label: "Play next", onClick: () => { STATE.queue.unshift(t); queueRefresh(); toast("Will play next", "success"); } },
       { icon: "plus", label: "Add to queue", onClick: () => { STATE.queue.push(t); queueRefresh(); toast("Added to queue", "success"); } },
       { icon: "layers", label: "Add to collection…", keepOpen: true, onClick: () => CtxMenu.open(anchor, collectionPickerSpec(t, anchor)) },

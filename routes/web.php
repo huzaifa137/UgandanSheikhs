@@ -38,10 +38,10 @@ Route::view('terms', 'legal.terms')->name('terms');
 Route::view('delete-account', 'delete-account')->name('delete-account');
 
 Route::get('audio/{code}', [AudioController::class, 'stream'])->name('audio');
-Route::get('audio/{code}/download', [AudioController::class, 'download'])->middleware('throttle:30,1')->name('audio.download');
+Route::get('audio/{code}/download', [AudioController::class, 'download'])->middleware('throttle:30,1,limit1')->name('audio.download');
 
 Route::get('book-file/{code}', [BookFileController::class, 'read'])->name('book.file');
-Route::get('book-file/{code}/download', [BookFileController::class, 'download'])->middleware('throttle:30,1')->name('book.download');
+Route::get('book-file/{code}/download', [BookFileController::class, 'download'])->middleware('throttle:30,1,limit2')->name('book.download');
 
 Route::get('comments/{code}', [CommentController::class, 'index'])->name('comments');
 
@@ -51,24 +51,24 @@ Route::post('register', [ListenerAuthController::class, 'register'])->middleware
 Route::post('forgot-password', [ListenerAuthController::class, 'sendReset'])->middleware('throttle:mail')->name('password.email');
 Route::post('reset-password', [ListenerAuthController::class, 'reset'])->middleware('throttle:mail')->name('password.store');
 Route::get('email/verify/{id}/{hash}', [ListenerAuthController::class, 'verify'])
-    ->middleware(['signed', 'throttle:12,1'])->whereNumber('id')->name('verification.verify');
+    ->middleware(['signed', 'throttle:12,1,limit3'])->whereNumber('id')->name('verification.verify');
 
 Route::middleware('listener')->group(function () {
     Route::post('me/{kind}/{ref}', [EngagementController::class, 'save'])->whereIn('kind', ['like', 'follow', 'history'])
-        ->middleware('throttle:120,1')->name('me.save');
-    Route::post('comments/{code}', [CommentController::class, 'store'])->middleware(['listener:verified', 'throttle:6,1'])->name('comments.store');
+        ->middleware('throttle:120,1,limit4')->name('me.save');
+    Route::post('comments/{code}', [CommentController::class, 'store'])->middleware(['listener:verified', 'throttle:6,1,limit5'])->name('comments.store');
     Route::post('comment/{comment}/{action}', [CommentController::class, 'act'])->whereIn('action', ['report', 'block', 'delete'])
-        ->middleware('throttle:20,1')->name('comments.act');
-    Route::middleware(['listener:verified', 'throttle:60,1'])->prefix('me/collections')->group(function () {
+        ->middleware('throttle:20,1,limit6')->name('comments.act');
+    Route::middleware(['listener:verified', 'throttle:60,1,limit7'])->prefix('me/collections')->group(function () {
         Route::post('/', [CollectionController::class, 'store'])->name('collections.store');
         Route::post('{id}/{action}', [CollectionController::class, 'update'])->whereNumber('id')->whereIn('action', ['toggle', 'delete'])->name('collections.update');
     });
     Route::view('verify-email', 'auth.verify-email')->name('verify-email');
     Route::post('logout', [ListenerAuthController::class, 'logout'])->name('logout');
     Route::post('email/resend', [ListenerAuthController::class, 'resendVerification'])->middleware('throttle:mail')->name('verification.send');
-    Route::post('account/delete', [AccountController::class, 'destroy'])->middleware('throttle:6,1')->name('account.destroy');
+    Route::post('account/delete', [AccountController::class, 'destroy'])->middleware('throttle:6,1,limit8')->name('account.destroy');
     Route::view('profile', 'profile')->middleware('listener:verified')->name('profile');
-    Route::post('account', [AccountController::class, 'update'])->middleware(['listener:verified', 'throttle:10,1'])->name('account.update');
+    Route::post('account', [AccountController::class, 'update'])->middleware(['listener:verified', 'throttle:10,1,limit9'])->name('account.update');
 });
 
 // Design reference sheet: development machines only.
@@ -84,7 +84,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
         Route::post('ping', [AuthController::class, 'ping'])->name('ping');
         Route::get('password', [AuthController::class, 'password'])->name('password');
-        Route::post('password', [AuthController::class, 'updatePassword'])->middleware('throttle:6,1')->name('password.update');
+        Route::post('password', [AuthController::class, 'updatePassword'])->middleware('throttle:6,1,limit10')->name('password.update');
 
         // Who may open each page: App\Support\Permissions.
         foreach (array_keys(Permissions::PAGES) as $page) {

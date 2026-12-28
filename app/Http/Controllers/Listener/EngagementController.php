@@ -15,6 +15,10 @@ class EngagementController extends Controller
         $key = ['user_id' => $request->attributes->get('listener')->id, 'kind' => $kind, 'ref' => $ref];
 
         if (! ($data['on'] ?? true)) {
+            // history/all clears the whole list.
+            if ($kind === 'history' && $ref === 'all') {
+                unset($key['ref']);
+            }
             ListenerItem::where($key)->delete();
 
             return response()->json(['ok' => true]);

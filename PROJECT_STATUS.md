@@ -43,6 +43,12 @@ no longer breaks when there are no sheikhs. Upload, publish, play, like, comment
 Still to do: featured lists and settings on the server, dashboard figures, backups, PHP 8.3+/Laravel 13, deploy guide, median.co.
 Waiting on the owner: which web host.
 
+**Patch 10, part 2 (`patch-10b-browser-fixes.patch`) delivered 2026-12-28:** browser test of series, lecture, listener actions,
+book upload and reader. Fixed: reader opened the sample book for uploaded books; all request limits shared one counter (comments
+refused after playback); Play and Download buttons only showed a message; second sample comment box; Clear History; Liked columns;
+lecture description not shown. 55 tests passed (PHP 8.3, MariaDB); not yet run on the owner's PC or a phone.
+Still mock: card play icons, Shuffle, Download All / Series, share, playlist "+" on the lecture page.
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.

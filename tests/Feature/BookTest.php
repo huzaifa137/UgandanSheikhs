@@ -12,6 +12,11 @@ class BookTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_reader_page_gets_the_catalog(): void
+    {
+        $this->get('/reader')->assertOk()->assertSee('window.CATALOG', false);
+    }
+
     public function test_upload_read_and_download_switch(): void
     {
         Storage::fake('local');

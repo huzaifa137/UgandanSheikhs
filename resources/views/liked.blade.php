@@ -15,7 +15,7 @@
             </div>
           </div>
           <div class="entity-hero-actions">
-            <button class="btn btn-primary" onclick="toast('Playing Liked Lectures')">Play</button>
+            <button class="btn btn-primary" onclick="playLecture(window.ME ? ME.likes : []) || toast('Playing Liked Lectures')">Play</button>
             <button class="btn btn-secondary" onclick="toast('Shuffling Liked Lectures')">Shuffle</button>
             <button class="btn btn-outline" onclick="toast('Downloading all liked lectures','success')">Download All</button>
           </div>

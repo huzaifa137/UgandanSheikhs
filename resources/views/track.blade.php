@@ -32,8 +32,8 @@
             <span>·</span><span>${track.year}</span>
           </div>
           <div class="hero-actions track-actions">
-            <button class="btn btn-primary btn-play" onclick="toast('Playing ${track.title.replace(/'/g,"")}')">${ICONS.play}<span>Play</span></button>
-            ${track.downloadable ? `<button class="btn btn-secondary" onclick="toast('Download started','success')">${ICONS.download}<span>Download</span></button>` : `<button class="btn btn-secondary" disabled>${ICONS.download}<span>Streaming Only</span></button>`}
+            <button class="btn btn-primary btn-play" onclick="playLecture('${track.id}') || toast('Playing ${track.title.replace(/'/g,"")}')">${ICONS.play}<span>Play</span></button>
+            ${track.downloadable ? `<button class="btn btn-secondary" onclick="${track.audio ? `location.href='${track.audio}/download'` : "toast('Download started','success')"}">${ICONS.download}<span>Download</span></button>` : `<button class="btn btn-secondary" disabled>${ICONS.download}<span>Streaming Only</span></button>`}
             <button class="btn btn-outline" id="track-like-btn">${ICONS.heart}<span>Like</span></button>
             <button class="icon-btn btn-icon-only" onclick="toast('Added to playlist selector')">${ICONS.plus}</button>
             <button class="icon-btn btn-icon-only" onclick="toast('Link copied to clipboard')">${ICONS.share}</button>
@@ -56,7 +56,7 @@
         <button class="tab" data-target="credits">Details</button>
       </div>
       <div data-tabpanel="about" style="max-width:640px;">
-        <p class="text-secondary">${track.title} is a lecture on ${track.genre} by ${artist.name}, taken from ${seriesOf(track) ? seriesOf(track).title : track.album} (${track.year}). It has quickly become a favorite in listener-curated collections across the platform.</p>
+        <p class="text-secondary">${track.description ? track.description.replace(/&/g,"&amp;").replace(/</g,"&lt;") : `${track.title} is a lecture on ${track.genre} by ${artist.name}, taken from ${seriesOf(track) ? seriesOf(track).title : track.album} (${track.year}). It has quickly become a favorite in listener-curated collections across the platform.`}</p>
       </div>
       <div data-tabpanel="lyrics" style="display:none;">
         ${emptyStateHTML({ icon: "mic", title: "Transcript not available", body: `${artist.name} hasn't added a transcript for this lecture yet.` })}

@@ -26,6 +26,8 @@
     if ($("p-current")) $("p-current").textContent = fmtDuration(Math.floor(audio.currentTime));
     if ($("p-fill")) $("p-fill").style.width = (100 * audio.currentTime) / (audio.duration || current.duration || 1) + "%";
   });
+  // The page buttons call this. False means no uploaded audio, so the sample behaviour stays.
+  window.playLecture = (ids) => { const t = [].concat(ids).map(find).find(Boolean); if (t) { if (t !== current) load(t); play(); } return !!t; };
   // Capture phase, so these run before the mock handlers.
   document.addEventListener("click", (e) => {
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };

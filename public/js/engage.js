@@ -6,11 +6,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const send = (kind, ref, body) => fetch(`${ASSET_BASE}me/${kind}/${encodeURIComponent(ref)}`, { method: "POST", credentials: "same-origin", keepalive: true, headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify(body) }).then((r) => r.ok, () => false);
   const lists = { liked: "liked-body", following: "following-grid", history: "history-groups" };
   const empty = (title, body) => emptyStateHTML({ icon: "layers", title, body });
-  const rows = (list) => list.map((x) => { const t = TRACKS.find((y) => y.id === x.id); return t ? `<tr class="track-row" data-id="${t.id}"><td><a href="track?id=${t.id}">${safe(t.title)}</a><div class="text-secondary">${safe(t.artist)}</div></td><td class="t-meta">${x.at ? new Date(x.at).toLocaleDateString() : ""}</td><td class="t-meta">${fmtDuration(t.duration)}</td></tr>` : ""; }).join("");
+  const rows = (list, liked) => list.map((x, i) => { const t = TRACKS.find((y) => y.id === x.id); return t ? `<tr class="track-row" data-id="${t.id}">${liked ? `<td class="t-num">${i + 1}</td>` : ""}<td><a href="track?id=${t.id}">${safe(t.title)}</a><div class="text-secondary">${safe(t.artist)}</div></td><td class="t-meta">${liked ? safe(seriesOf(t)?.title || "") : x.at ? new Date(x.at).toLocaleDateString() : ""}</td><td class="t-meta">${fmtDuration(t.duration)}</td>${liked ? "<td></td>" : ""}</tr>` : ""; }).join("");
   function paint() {
     const box = $(lists[page]);
     if (!box || !SERVER_KINDS.includes("track")) return;
-    if (page === "liked") { const html = me ? rows(me.likes.map((x) => ({ id: x }))) : ""; $("liked-count").textContent = `${me ? me.likes.length : 0} lectures`; box.innerHTML = html || `<tr><td>${me ? "No liked lectures yet." : "Sign in to keep your likes."}</td></tr>`; }
+    if (page === "liked") { const html = me ? rows(me.likes.map((x) => ({ id: x })), true) : ""; $("liked-count").textContent = `${me ? me.likes.length : 0} lectures`; box.innerHTML = html || `<tr><td colspan="5">${me ? "No liked lectures yet." : "Sign in to keep your likes."}</td></tr>`; }
     if (page === "history") { const html = me ? rows(me.history) : ""; box.innerHTML = html ? `<table class="track-table" style="width:100%">${html}</table>` : empty("Nothing here yet", me ? "Lectures you play show up here." : "Sign in to keep your history."); }
     if (page === "following") { const list = me ? ARTISTS.filter((a) => me.follows.includes(a.id)) : []; box.innerHTML = list.map((a) => `<a class="card" href="artist?id=${a.id}" style="padding:14px"><b>${safe(a.name)}</b><div class="text-secondary">${safe(a.city)}</div></a>`).join("") || empty("Not following anyone", me ? "Follow a sheikh from their page." : "Sign in to follow sheikhs."); }
   }
@@ -20,6 +20,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const draw = () => buttons.forEach(([el, , key, ref, off, on, a, b]) => { if (!$(el)) return; const is = me[key].includes(ref()); $(el).innerHTML = ICONS[is ? b : a] + (off ? `<span>${is ? on : off}</span>` : ""); });
   draw();
   document.addEventListener("click", async (e) => {
+    if (page === "history" && SERVER_KINDS.includes("track") && e.target.closest(".page-header button")) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!(await send("history", "all", { on: false }))) return toast("That was not saved", "warning");
+      me.history = []; paint(); return toast("Listening history cleared", "success");
+    }
     const hit = buttons.find(([el]) => e.target.closest(`#${el}`));
     if (!hit) return;
     const [, kind, key, ref] = hit, code = ref(), on = !me[key].includes(code);
@@ -41,6 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
 document.addEventListener("DOMContentLoaded", () => {
   const list = document.getElementById("comment-list"), code = new URLSearchParams(location.search).get("id");
   if (!list || !SERVER_KINDS.includes("track") || !code) return;
+  document.querySelector("#comment-sort + .field")?.remove();   // the sample comment box
   document.getElementById("comment-sort")?.remove();
   const me = window.ME, csrf = () => document.querySelector('meta[name="csrf-token"]').content;
   const post = (path, body) => fetch(`${ASSET_BASE}${path}`, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRF-TOKEN": csrf() }, body: JSON.stringify(body || {}) });

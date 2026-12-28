@@ -38,7 +38,7 @@
           </div>
         </div>
         <div class="entity-hero-actions album-actions">
-          <button class="btn btn-primary" onclick="toast('Playing ${album.title.replace(/'/g,"")}')">${ICONS.play}<span>Play Series</span></button>
+          <button class="btn btn-primary" onclick="playLecture(ALBUMS.find(a => a.id === '${album.id}').tracks.map(t => t.id)) || toast('Playing ${album.title.replace(/'/g,"")}')">${ICONS.play}<span>Play Series</span></button>
           <button class="btn btn-secondary" onclick="toast('Shuffling album')">${ICONS.shuffle}<span>Shuffle</span></button>
           <button class="btn btn-outline" onclick="toast('Series download started','success')">${ICONS.download}<span>Download Series</span></button>
           <button class="icon-btn btn-icon-only" onclick="toast('Saved to library','success')">${ICONS.heart}</button>

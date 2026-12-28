@@ -36,7 +36,7 @@
           </div>
         </div>
         <div class="entity-hero-actions">
-          <button class="btn btn-primary" onclick="toast('Playing ${artist.name}'.replace(/\\n/g,''))">${ICONS.play}<span>Play</span></button>
+          <button class="btn btn-primary" onclick="playLecture(TRACKS.filter(t => t.artistId === '${artist.id}').map(t => t.id)) || toast('Playing ${artist.name}'.replace(/\\n/g,''))">${ICONS.play}<span>Play</span></button>
           <button class="btn btn-secondary" id="follow-btn">${ICONS.userPlus}<span>Follow</span></button>
           <button class="icon-btn btn-icon-only" onclick="toast('Link copied to clipboard')">${ICONS.share}</button>
           <button class="icon-btn btn-icon-only" title="More options" aria-label="More options" aria-haspopup="menu" data-menu="sheikh:${artist.id}">${ICONS.more}</button>
