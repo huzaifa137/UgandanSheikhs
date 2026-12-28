@@ -120,6 +120,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         });
 
         Route::put('catalog/user/{user}', [ModerationController::class, 'listener'])->whereNumber('user');
+        Route::delete('catalog/user/{user}', [ModerationController::class, 'destroyListener'])->whereNumber('user');
         Route::match(['post', 'delete'], 'words', [ModerationController::class, 'word']);
 
         // Topics, sheikhs and series. The controller checks what the role and owner allow.

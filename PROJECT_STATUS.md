@@ -49,6 +49,12 @@ refused after playback); Play and Download buttons only showed a message; second
 lecture description not shown. 55 tests passed (PHP 8.3, MariaDB); not yet run on the owner's PC or a phone.
 Still mock: card play icons, Shuffle, Download All / Series, share, playlist "+" on the lecture page.
 
+**Patch 10, part 3 (`patch-10c-admin-fixes.patch`) delivered 2026-12-28:** browser test of admin and listener areas. Fixed:
+dashboard and Downloads page crashed with no lectures; admin could not delete a listener; trashed comments showed as "undefined"; wrong warning
+when deleting a sheikh. 56 tests passed (PHP 8.3, MariaDB); not yet run on the owner's PC or a phone.
+Still browser-only: curated playlists, featured lists, settings, warnings; shelf, bookmarks and notes stay on one device.
+Trash says "Deleted forever" even when the server then refuses (sheikh with series).
+
 ## 1. What we are building
 
 Lectures (audio) + Islamic books (PDF reader) app for sheikhs across Uganda.

@@ -25,7 +25,7 @@
     document.getElementById("dl-stat-cards").innerHTML = `
       <div class="stat-card"><div class="label">Total Downloads</div><div class="value">${fmtCount(TRACKS.reduce((s,t)=>s+t.downloads,0))}</div><div class="delta up">+6.4% this week</div></div>
       <div class="stat-card"><div class="label">Storage Used</div><div class="value">412 GB</div><div class="delta up">of 1 TB</div></div>
-      <div class="stat-card"><div class="label">Most Downloaded</div><div class="value" style="font-size:16px;">${[...TRACKS].sort((a,b)=>b.downloads-a.downloads)[0].title}</div></div>
+      <div class="stat-card"><div class="label">Most Downloaded</div><div class="value" style="font-size:16px;">${[...TRACKS].sort((a,b)=>b.downloads-a.downloads)[0]?.title || "None yet"}</div></div>
       <div class="stat-card"><div class="label">Downloads Today</div><div class="value">2,140</div><div class="delta up">+3.1%</div></div>
     `;
     document.getElementById("downloads-table").innerHTML = [...TRACKS].sort((a,b)=>b.downloads-a.downloads).slice(0,12).map(t => `

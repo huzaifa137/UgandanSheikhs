@@ -20,6 +20,16 @@ class ModerationController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function destroyListener(Request $request, User $user)
+    {
+        $staff = $this->staff($request, 'users.delete');
+        AuditLog::record($staff, 'Deleted forever', 'user', $user->name, '', $user->id);
+        \Illuminate\Support\Facades\DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+        $user->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
     public function word(Request $request)
     {
         $staff = $this->staff($request, 'comments.moderate');

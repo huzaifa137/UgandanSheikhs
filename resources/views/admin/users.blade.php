@@ -57,7 +57,15 @@
       onOpen: (r, ctx) => openPanel(r, ctx),
     });
 
-    function del(ids) { return Admin.deleteFlow("user", ids, { after: () => table.refresh(), extra: "<p>Their comments stay on the site until you remove them in Comments.</p>" }); }
+    async function del(ids) {
+      if (!(await Confirm.ask({ title: `Delete ${ids.length === 1 ? "this account" : `${ids.length} accounts`} for good?`, body: "This cannot be undone.", confirmText: "Delete", tone: "danger" }))) return false;
+      for (const id of ids) {
+        const res = await AdminApi("DELETE", `catalog/user/${id}`);
+        if (!res.ok) { toast(res.data.message || "That was not deleted.", "warning"); return false; }
+        Admin.collection("user").splice(Admin.collection("user").findIndex((u) => u.id === id), 1);
+      }
+      toast("Deleted", "success"); table.refresh(); return true;
+    }
     async function warnPrompt(who) {
       return Confirm.prompt({ title: `Warn ${who}`, label: "Message", multiline: true, value: templates[0], confirmText: "Record warning", body: "The warning is kept on their profile and sent with the “Comment warning” email template." });
     }

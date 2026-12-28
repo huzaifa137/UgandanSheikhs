@@ -707,7 +707,7 @@ const AdminDB = {
   SERVER_KINDS.forEach((kind) => COLL[kind].forEach((r) => {
     if (!r.deletedAt) return;
     r._del = true;
-    db.trash.push({ tid: `srv:${kind}:${r.id}`, kind, id: r.id, label: r.title || r.name, sub: r.artist || "", by: r.deletedBy || "", at: r.deletedAt });
+    db.trash.push({ tid: `srv:${kind}:${r.id}`, kind, id: r.id, label: r.title || r.name || r.body, sub: r.artist || r.user || "", by: r.deletedBy || "", at: r.deletedAt });
   }));
 
   // 5. listener pages only see live content

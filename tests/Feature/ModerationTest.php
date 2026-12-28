@@ -27,4 +27,14 @@ class ModerationTest extends TestCase
         $this->putJson("/admin/catalog/user/{$user->id}", ['status' => 'Suspended'])->assertOk();
         $this->postJson('/comments/lec-1', ['body' => 'again'])->assertUnauthorized();
     }
+
+    public function test_only_allowed_staff_delete_a_listener(): void
+    {
+        $user = $this->makeListener();
+        $this->asStaff($this->makeStaff('editor'));
+        $this->deleteJson("/admin/catalog/user/{$user->id}")->assertForbidden();
+        $this->asStaff($this->makeStaff('super_admin'));
+        $this->deleteJson("/admin/catalog/user/{$user->id}")->assertOk();
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
 }

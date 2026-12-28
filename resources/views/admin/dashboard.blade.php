@@ -231,16 +231,16 @@
 
       // topics by streams
       const byTopic = {}; TRACKS.forEach((t) => { byTopic[t.genre] = (byTopic[t.genre] || 0) + t.plays; });
-      const topics = Object.entries(byTopic).sort((a, z) => z[1] - a[1]).slice(0, 6), tmax = topics[0][1], tsum = sum(Object.values(byTopic));
+      const topics = Object.entries(byTopic).sort((a, z) => z[1] - a[1]).slice(0, 6), tmax = topics[0]?.[1] || 1, tsum = sum(Object.values(byTopic)) || 1;
       document.getElementById("topics").innerHTML = hbars(topics.map(([n, v]) => ({ name: n, pct: (v / tmax) * 100, val: Math.round((v / tsum) * 100) + "%" })));
 
       paintLists();
     }
 
     function paintLists() {
-      const scale = sum(cur.streams) / sum(TRACKS.map((t) => t.plays));
+      const scale = sum(cur.streams) / (sum(TRACKS.map((t) => t.plays)) || 1);
       const kind = document.querySelector("#tl-seg [aria-pressed=true]").dataset.k;
-      const top = [...TRACKS].sort((a, z) => z[kind] - a[kind]).slice(0, 7), topMax = top[0][kind];
+      const top = [...TRACKS].sort((a, z) => z[kind] - a[kind]).slice(0, 7), topMax = top[0]?.[kind] || 1;
       document.getElementById("top-lectures").innerHTML = `<thead><tr><th>Lecture</th><th class="num">${kind === "plays" ? "Streams" : "Downloads"}</th><th style="width:90px"></th></tr></thead><tbody>${top.map((t) => `
         <tr><td><div class="who"><img src="${t.art}" alt="" /><div class="n"><a href="../track?id=${t.id}">${escapeHTML(t.title)}</a><small>${escapeHTML(t.artist)}${t.bookRef ? ` · ${pagesLabel(t.bookRef.from, t.bookRef.to)}` : ""}</small></div></div></td>
         <td class="num">${fmtCount(Math.round(t[kind] * scale))}</td><td><div class="mini-bar"><i style="width:${(t[kind] / topMax) * 100}%"></i></div></td></tr>`).join("")}</tbody>`;

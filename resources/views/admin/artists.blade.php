@@ -82,7 +82,7 @@
 
     function del(ids) {
       const lects = ids.reduce((n, id) => n + lecturesOf(Admin.find("artist", id)).length, 0);
-      return Admin.deleteFlow("artist", ids, { after: () => table.refresh(), extra: lects ? `<p>${lects} lecture${lects === 1 ? "" : "s"} by ${ids.length === 1 ? "this sheikh" : "these sheikhs"} will stay in the catalog but show no sheikh page. Consider unpublishing instead.</p>` : "" });
+      return Admin.deleteFlow("artist", ids, { after: () => table.refresh(), extra: lects ? `<p>${lects} lecture${lects === 1 ? "" : "s"} by ${ids.length === 1 ? "this sheikh" : "these sheikhs"} will be hidden from listeners until the sheikh is restored.</p>` : "" });
     }
 
     function openPanel(r, ctx) {
