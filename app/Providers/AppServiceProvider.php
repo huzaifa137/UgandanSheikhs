@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Staff;
 use App\Support\Catalog;
 use App\Support\Permissions;
+use App\Support\Shared;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.admin', function ($view) {
             $staff = request()->attributes->get('staff');
 
-            $view->with('catalog', Catalog::forStaff($staff))->with('staffBoot', [
+            $view->with('catalog', Catalog::forStaff($staff))->with('shared', Shared::forStaff($staff))->with('staffBoot', [
                 'me' => $staff->toClient(),
                 'roles' => Permissions::ROLES,
                 'perms' => Permissions::ABILITIES,
@@ -75,7 +76,7 @@ class AppServiceProvider extends ServiceProvider
                 'minPassword' => config('staff.min_password'),
             ]);
         });
-        View::composer(['layouts.app', 'reader'], fn ($view) => $view->with('catalog', Catalog::forListeners())
+        View::composer(['layouts.app', 'reader'], fn ($view) => $view->with('catalog', Catalog::forListeners())->with('shared', Shared::forListeners())
             ->with('me', \App\Models\ListenerItem::forClient(request()->attributes->get('listener'))));
         View::composer('admin.roles', fn ($view) => $view->with('staffList', Staff::orderBy('name')->get()->map->toClient()));
         View::composer('admin.audit', fn ($view) => $view->with('auditEntries', AuditLog::latest('id')->limit(2000)->get()->map->toClient()));

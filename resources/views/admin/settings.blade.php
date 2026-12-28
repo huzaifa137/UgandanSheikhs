@@ -126,10 +126,10 @@
             </section>
 
             <section class="settings-section" data-section="data">
-              <h2>Backup &amp; reset</h2><p class="desc">The prototype keeps admin changes in this browser. Download a copy, restore one, or start again.</p>
-              <div class="a-card"><h3>Download a backup</h3><p class="desc">Everything the admin changed: edits, new items, drafts, settings and moderation records. Staff accounts and the audit log are on the server and not included. Uploaded PDFs are not included.</p><button class="btn btn-secondary" id="d-export">Download backup (.json)</button></div>
+              <h2>Backup &amp; reset</h2><p class="desc">Settings, featured lists, collections and warnings are saved on the server. This page covers only what is still kept in this browser.</p>
+              <div class="a-card"><h3>Download a backup</h3><p class="desc">What this browser keeps: sample-content edits, decision history and saved views. It is not a backup of the server.</p><button class="btn btn-secondary" id="d-export">Download backup (.json)</button></div>
               <div class="a-card"><h3>Restore a backup</h3><p class="desc">Replaces the current admin data with the file's contents.</p><label class="btn btn-secondary" style="cursor:pointer;">Choose backup file<input type="file" id="d-import" accept="application/json,.json" hidden /></label></div>
-              <div class="a-card"><h3 style="color:var(--error);">Reset the admin to the demo data</h3><p class="desc">Removes every content change made in this browser, including new lectures and books and settings. Staff accounts and the audit log stay.</p><button class="btn btn-danger" id="d-reset">Reset admin data</button></div>
+              <div class="a-card"><h3 style="color:var(--error);">Reset the admin to the demo data</h3><p class="desc">Removes every change kept in this browser. Everything saved on the server stays.</p><button class="btn btn-danger" id="d-reset">Reset admin data</button></div>
             </section>
           </div>
         </div>
@@ -233,7 +233,7 @@
         AdminDB._o = { ...AdminDB.get(), ...j.admin }; AdminDB.save(); if (j.books) { BookAdminStore._o = j.books; BookAdminStore.save(); } Audit.log({ action: "Restored a backup", kind: "export", label: f.name }); toast("Backup restored. Reloading…", "success"); setTimeout(() => location.reload(), 700);
       } catch { toast("That file isn't a valid backup", "warning"); } e.target.value = "";
     });
-    $("d-reset").addEventListener("click", async () => { if (await Confirm.ask({ title: "Reset all admin data?", body: "Content edits, new lectures and books and settings made in this browser are removed.", confirmText: "Reset everything", tone: "danger", typeText: "RESET" })) { AdminDB.reset(); BookAdminStore.reset(); toast("Reset. Reloading…", "warning"); setTimeout(() => location.reload(), 700); } });
+    $("d-reset").addEventListener("click", async () => { if (await Confirm.ask({ title: "Reset all admin data?", body: "Changes kept only in this browser are removed.", confirmText: "Reset everything", tone: "danger", typeText: "RESET" })) { AdminDB.reset(); BookAdminStore.reset(); toast("Reset. Reloading…", "warning"); setTimeout(() => location.reload(), 700); } });
 
     paintBranding(); paintUploads(); paintAudio(); paintMail(); paintMaint(); paintSec();
 

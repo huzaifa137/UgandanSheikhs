@@ -67,7 +67,7 @@
     function del(ids) { return Admin.deleteFlow("comment", ids, { after: () => table.refresh() }); }
 
     function openPanel(r, ctx) {
-      const t = lecture(r), hits = Mod.hits(r.body), u = Mod.userByName(r.user), w = Mod.warnings(r.user);
+      const t = lecture(r), hits = Mod.hits(r.body), u = Mod.authorOf(r), w = Mod.warnings(u);
       Panel.open({
         title: `Comment by ${r.user}`, subtitle: t ? `on “${t.title}”` : "", img: r.avatar,
         badges: adminBadge(r.status) + hits.map((h) => `<span class="badge badge-error">Banned word: ${esc(h)}</span>`).join(""),

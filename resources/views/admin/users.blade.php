@@ -19,7 +19,7 @@
 
     initAdminPage("users", "Users");
     const $ = (id) => document.getElementById(id);
-    const warnsOf = (u) => Mod.warnings(u.name);
+    const warnsOf = (u) => Mod.warnings(u);
     const commentsOf = (u) => COMMENTS.filter((c) => c.user === u.name && !c._del);
     const canWarn = AdminAuth.can("users.warn"), canSuspend = AdminAuth.can("users.suspend");
     const templates = ["Please keep comments respectful and on topic.", "Please do not post links or advertising.", "Your comment broke our community guidelines."];
@@ -49,7 +49,7 @@
         { id: "del", icon: "trash", title: "Delete user", danger: true, perm: "users.delete", run: (r) => del([r.id]) },
       ],
       bulk: [
-        { id: "warn", label: "Send warning", icon: "alertTriangle", perm: "users.warn", run: async (ids, rows) => { const r = await warnPrompt(rows.length === 1 ? rows[0].name : `${rows.length} users`); if (!r) return false; rows.forEach((u) => Mod.warn(u.name, r)); toast(`Warning recorded for ${rows.length} user${rows.length === 1 ? "" : "s"}`, "success"); } },
+        { id: "warn", label: "Send warning", icon: "alertTriangle", perm: "users.warn", run: async (ids, rows) => { const r = await warnPrompt(rows.length === 1 ? rows[0].name : `${rows.length} users`); if (!r) return false; Mod.warn(rows, r); toast(`Warning recorded for ${rows.length} user${rows.length === 1 ? "" : "s"}`, "success"); } },
         { id: "sus", label: "Suspend", icon: "lock", perm: "users.suspend", confirm: (n) => ({ title: `Suspend ${n} user${n === 1 ? "" : "s"}?`, body: "They can't sign in, comment or download until reinstated. Their data is kept." }), run: (ids) => { ids.forEach((id) => Admin.patch("user", id, { status: "Suspended" }, { action: "Suspended" })); toast("Suspended", "success"); } },
         { id: "act", label: "Reinstate", icon: "check", perm: "users.suspend", run: (ids) => { ids.forEach((id) => Admin.patch("user", id, { status: "Active" }, { action: "Reinstated" })); toast("Reinstated", "success"); } },
         { id: "del", label: "Delete", icon: "trash", danger: true, perm: "users.delete", run: (ids) => del(ids).then((ok) => ok !== false) },
@@ -67,7 +67,7 @@
       toast("Deleted", "success"); table.refresh(); return true;
     }
     async function warnPrompt(who) {
-      return Confirm.prompt({ title: `Warn ${who}`, label: "Message", multiline: true, value: templates[0], confirmText: "Record warning", body: "The warning is kept on their profile and sent with the “Comment warning” email template." });
+      return Confirm.prompt({ title: `Warn ${who}`, label: "Message", multiline: true, value: templates[0], confirmText: "Record warning", body: "The warning is kept on their profile. No e-mail is sent yet." });
     }
 
     function openPanel(r, ctx) {
@@ -88,7 +88,7 @@
           { title: "Recent comments", html: cs.length ? `<div class="panel-list">${cs.map((c) => `<div class="panel-list-item">${Mod.highlight(c.body)}<small>${esc(c.time)} · ${esc(c.status)}</small></div>`).join("")}</div>` : '<p class="small muted">No comments.</p>' },
         ],
         actions: [
-          ...(canWarn ? [{ label: "Send warning", icon: "alertTriangle", run: async () => { const m = await warnPrompt(r.name); if (!m) return; Mod.warn(r.name, m); toast("Warning recorded", "success"); table.refresh(); ctx.go(table._rows.findIndex((x) => x.id === r.id)); } }] : []),
+          ...(canWarn ? [{ label: "Send warning", icon: "alertTriangle", run: async () => { const m = await warnPrompt(r.name); if (!m) return; Mod.warn([r], m); toast("Warning recorded", "success"); table.refresh(); ctx.go(table._rows.findIndex((x) => x.id === r.id)); } }] : []),
           ...(AdminAuth.can("users.manage") ? [{ label: "Reset password", icon: "mail", run: async () => { if (await Confirm.ask({ title: "Email a password reset link?", body: `A reset link goes to <strong>${esc(r.email)}</strong> using the “Password reset” template.`, confirmText: "Send link", tone: "primary" })) { Audit.log({ action: "Sent password reset", kind: "user", id: r.id, label: r.name, detail: r.email }); toast("Reset email queued (prototype: nothing is really sent)", "success"); } } }] : []),
         ],
         onSave: async (v) => {

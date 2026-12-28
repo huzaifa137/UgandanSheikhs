@@ -18,6 +18,7 @@
 
   <script>window.STAFF = {{ Illuminate\Support\Js::from($staffBoot) }};</script>
   <script>window.CATALOG = {{ Illuminate\Support\Js::from($catalog) }};</script>
+  <script>window.SHARED = {{ Illuminate\Support\Js::from($shared) }};</script>
   <script src="{{ asset('js/data.js') }}"></script>
   <script src="{{ asset('js/icons.js') }}"></script>
   <script src="{{ asset('js/shell.js') }}"></script>

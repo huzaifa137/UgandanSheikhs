@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\{AuditLog, BannedWord, User};
+use App\Models\{AuditLog, BannedWord, User, Warning};
 use App\Support\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,6 +28,24 @@ class ModerationController extends Controller
         $user->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Kept on the listener's account. No e-mail is sent. */
+    public function warn(Request $request)
+    {
+        $staff = $this->staff($request, 'users.warn');
+        $data = $request->validate([
+            'users' => ['required', 'array', 'max:100'], 'users.*' => ['integer', 'distinct', Rule::exists('users', 'id')],
+            'message' => ['required', 'string', 'max:1000'],
+            'comment' => ['nullable', 'integer', Rule::exists('comments', 'id')],
+        ]);
+
+        foreach (User::findMany($data['users']) as $user) {
+            Warning::create(['user_id' => $user->id, 'comment_id' => $data['comment'] ?? null, 'staff_name' => $staff->name, 'message' => $data['message']]);
+            AuditLog::record($staff, 'Warned a listener', 'user', $user->name, $data['message'], $user->id);
+        }
+
+        return response()->json(['ok' => true], 201);
     }
 
     public function word(Request $request)

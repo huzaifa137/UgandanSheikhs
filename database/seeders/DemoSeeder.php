@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\{BannedWord, Book, Collection, Comment, Lecture, ListenerItem, Series, Sheikh, Topic, User};
+use App\Models\{BannedWord, Book, Collection, Comment, Lecture, ListenerItem, OfficialCollection, Series, Sheikh, Topic, User, Warning};
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 
@@ -54,6 +54,9 @@ class DemoSeeder extends Seeder
         }
 
         Collection::firstOrCreate(['user_id' => $listener->id, 'name' => 'My test list'], ['description' => '', 'items' => ['lec-demo-1']]);
+
+        OfficialCollection::firstOrCreate(['name' => 'Demo Curated List'], ['description' => 'Made by staff for everyone.', 'items' => ['lec-demo-1']]);
+        Warning::firstOrCreate(['user_id' => $other->id, 'message' => 'Demo warning'], ['staff_name' => 'Demo seeder']);
 
         BannedWord::firstOrCreate(['word' => 'badword']);
         $lecture = Lecture::withTrashed()->where('code', 'lec-demo-1')->firstOrFail();

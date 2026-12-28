@@ -50,7 +50,7 @@
     };
     const F = () => { const d = AdminDB.get(); d.featured = d.featured || { hero: null, lists: {} }; d.featured.lists = d.featured.lists || {}; return d.featured; };
     const ids = (name) => { const f = F(); const L = LISTS[name]; const pool = L.pool(); return (f.lists[name] || L.def().map((x) => x.id)).filter((id) => pool.some((x) => x.id === id)); };
-    const save = (name, list, what) => { F().lists[name] = list; AdminDB.save(); Audit.log({ action: "Changed featured content", kind: "settings", label: `${LISTS[name].noun === "sheikh" ? "Featured sheikhs" : name === "albums" ? "Featured series" : name === "editor" ? "Editor's picks" : "Promoted collections"}`, detail: what }); };
+    const save = (name, list, what) => { F().lists[name] = list; AdminDB.save(); AdminShared.featured({ lists: { [name]: list } }); Audit.log({ action: "Changed featured content", kind: "settings", label: `${LISTS[name].noun === "sheikh" ? "Featured sheikhs" : name === "albums" ? "Featured series" : name === "editor" ? "Editor's picks" : "Promoted collections"}`, detail: what }); };
     const item = (name, id) => LISTS[name].pool().find((x) => x.id === id);
 
     function paintList(name) {
@@ -96,13 +96,13 @@
     $("pick-list").addEventListener("click", (e) => {
       const b = e.target.closest("[data-id]"); if (!b || b.disabled) return;
       if (pick.list) { const list = ids(pick.list); if (list.length >= LISTS[pick.list].max) return toast(`Up to ${LISTS[pick.list].max} items`, "warning"); list.push(b.dataset.id); save(pick.list, list, `Added ${esc(LISTS[pick.list].label(item(pick.list, b.dataset.id)))}`); paintList(pick.list); toast("Added", "success"); paintPick(); }
-      else { F().hero = b.dataset.id; AdminDB.save(); const a = Admin.find("album", b.dataset.id); Audit.log({ action: "Changed featured content", kind: "settings", label: "Homepage hero", detail: a ? a.title : "" }); paintHero(); closeModals(); toast("Hero changed", "success"); }
+      else { F().hero = b.dataset.id; AdminDB.save(); AdminShared.featured({ hero: b.dataset.id }); const a = Admin.find("album", b.dataset.id); Audit.log({ action: "Changed featured content", kind: "settings", label: "Homepage hero", detail: a ? a.title : "" }); paintHero(); closeModals(); toast("Hero changed", "success"); }
     });
 
     function heroAlbum() { const f = F(); return live(ALBUMS).find((a) => a.id === f.hero) || live(ALBUMS)[0]; }
     function paintHero() { const a = heroAlbum(); if (!a) return; $("hero-art").src = a.art; $("hero-title").textContent = a.title; $("hero-sub").textContent = a.artist; }
     $("hero-change").addEventListener("click", () => { pick = { list: null }; $("pick-title").textContent = "Choose the hero series"; $("pick-q").value = ""; paintPick(); ensureOverlay(); openModal("pick-modal"); setTimeout(() => $("pick-q").focus(), 80); });
-    $("reset-btn").addEventListener("click", async () => { if (await Confirm.ask({ title: "Reset featured content?", body: "All four lists and the hero go back to the default order.", confirmText: "Reset", tone: "danger" })) { AdminDB.get().featured = null; AdminDB.save(); Audit.log({ action: "Changed featured content", kind: "settings", label: "Reset to default" }); Object.keys(LISTS).forEach(paintList); paintHero(); toast("Reset", "success"); } });
+    $("reset-btn").addEventListener("click", async () => { if (await Confirm.ask({ title: "Reset featured content?", body: "All four lists and the hero go back to the default order.", confirmText: "Reset", tone: "danger" })) { AdminDB.get().featured = null; AdminDB.save(); AdminShared.resetFeatured(); Audit.log({ action: "Changed featured content", kind: "settings", label: "Reset to default" }); Object.keys(LISTS).forEach(paintList); paintHero(); toast("Reset", "success"); } });
 
     Object.keys(LISTS).forEach((n) => { paintList(n); wire(n); }); paintHero();
 

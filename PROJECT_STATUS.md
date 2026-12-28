@@ -2,13 +2,14 @@
 
 > Read this first. Update it in every patch (roadmap, update log, known issues).
 
-Last updated: 2026-12-26 · Owner: Huzaiphar (Windows + PowerShell)
+Last updated: 2026-12-28 · Owner: Huzaiphar (Windows + PowerShell)
 
 ## Where we stopped (resume here)
 
-- **Patches 1 to 10c** are applied and pushed (`34b5a82`). **10d** (`patch-10d-demo-data.patch`) adds the demo data below.
-- **Next:** save curated playlists, featured lists, settings and listener warnings on the server (today browser only).
-- **Then:** dashboard figures, backups, PHP 8.3+ and Laravel 13, deploy guide, median.co. Waiting on the owner: which web host, SMTP and support e-mail.
+- **Patches 1 to 10d** are applied and pushed. **10e** (`patch-10e-shared-admin.patch`) saves settings, featured lists,
+  curated collections and listener warnings on the server. It adds a migration: run `php artisan migrate`.
+- **Next:** dashboard figures, backups, PHP 8.3+ and Laravel 13, deploy guide, median.co.
+- Waiting on the owner: which web host, SMTP and support e-mail.
 
 ### Demo data (local only, safe to run again)
 
@@ -24,9 +25,9 @@ Every account uses `SEED_PASSWORD` from your `.env`.
 
 Seeded: Demo Test Series; a published, a draft and a scheduled lecture (90 second tone); Demo Test Book (6 pages);
 for `listener` a like, history, follow and collection; approved, reply, reported, held and trashed comments;
-banned word `badword`; a trashed sheikh and topic.
+banned word `badword`; a curated collection; a warning for `second`; a trashed sheikh and topic.
 
-Not seedable (stored in the browser): shelf, bookmarks, notes, curated playlists, featured lists, settings, warnings.
+Not seedable (stored in the browser): shelf, bookmarks, notes.
 
 ### Browser checks already passed (2026-12-28)
 
@@ -133,10 +134,17 @@ open the folder instead of the page. A test checks this.
 - [ ] 9. Likes, playlists, history, comments, moderation, notifications
 - [ ] 10. Featured, settings, deployment, median.co, Play testing
 
-**Next:** patch 7 (lectures and audio).
+**Next:** see "Where we stopped".
 
 ## 6. Known issues
 
+- **PHP 8.2 security support ends 31 December 2026**: do the upgrade before going live.
+- Settings saved but not yet enforced by the server: upload limits and audio formats (the server has its own fixed limits),
+  "Review before publishing", audio quality (nothing is converted), e-mail templates (not used when sending).
+  Maintenance mode covers the pages in the browser only: the server still answers requests and streams files.
+- Warnings are recorded but no e-mail is sent, and listeners do not see them.
+- Still kept in one browser: moderation decision history and report decisions, series, book and lecture editor extras, saved
+  table views, shelf, bookmarks, notes. "Keep deleted items for" does not empty the server's trash.
 - Use PHP **8.2.35 or newer** on any machine that serves web requests (earlier releases have critical remote-code flaws).
 - **Before going live:** PHP 8.2 security support ends 31 Dec 2026 and for Laravel 12 on 24 Feb 2027. Plan the move to PHP 8.3+ and Laravel 13 (patch 10 at the latest).
 - The Vercel static preview ended with patch 3 (`vercel.json` removed): Laravel needs a PHP host.
@@ -149,6 +157,10 @@ open the folder instead of the page. A test checks this.
 
 ## 7. Update log
 
+- **2026-12-28** — Patch 10e: `settings`, `official_collections`, `warnings` tables; `window.SHARED`; audit log entries for
+  each change; lecture picker on admin Collections (the old create button saved nothing); profanity filter and "hide after
+  reports" now apply on the server (default 3); warnings and suspension in Moderation follow the account, not the name.
+  Choices previously saved in a browser are not carried over: set them again once.
 - **2026-12-27** — Patch 6: `topics`, `sheikhs`, `series` tables; admin create/edit/trash/restore with picture upload to
   `public/uploads` (not in git: include it in backups); sheikh accounts limited to their own records; pages read `window.CATALOG`;
   `CatalogSeeder`; `sheikh@example.test`. Lectures and books are still sample data (patches 7 and 8). Follower counts are sample figures.

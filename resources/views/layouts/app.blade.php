@@ -18,6 +18,7 @@
 
   <script>window.LISTENER = {{ Illuminate\Support\Js::from(($listener ?? null)?->toClient()) }};</script>
   <script>window.CATALOG = {{ Illuminate\Support\Js::from($catalog) }};</script>
+  <script>window.SHARED = {{ Illuminate\Support\Js::from($shared) }};</script>
   <script>window.ME = {!! Js::from($me) !!};</script>
   <script src="{{ asset('js/data.js') }}"></script>
   <script src="{{ asset('js/icons.js') }}"></script>

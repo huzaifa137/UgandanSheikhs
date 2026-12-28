@@ -94,7 +94,7 @@
     maintenance: { on: false, title: "We'll be right back", message: "Ugandan Sheikhs is being updated. Please check back shortly.", until: "", allowAdmins: true },
     security: { timeoutMin: 30, trashDays: 30, confirmDestructive: true, minPassword: 10 },
     email: { templates: {} },
-    moderation: { autoHideAfter: 5, profanityFilter: true },
+    moderation: { autoHideAfter: 3, profanityFilter: true },
   });
   const EMAIL_TEMPLATES = [
     { id: "welcome", name: "Welcome", when: "A listener creates an account", subject: "Welcome to {{site}}, {{name}}", body: "Assalamu alaikum {{name}},\n\nWelcome to {{site}}. You can now follow your favourite sheikhs, save lectures and read books online.\n\nStart listening: {{link}}\n\nJazakallahu khayran,\nThe {{site}} team", vars: ["name", "site", "link"] },
@@ -117,6 +117,7 @@
       const d = db(); d.settings = d.settings || {};
       d.settings[section] = { ...(d.settings[section] || {}), ...patch };
       save();
+      push("PUT", `settings/${section}`, patch);
     },
     template(id) {
       const base = EMAIL_TEMPLATES.find((t) => t.id === id), over = (this.get().email.templates || {})[id] || {};
@@ -164,6 +165,15 @@
     queue = done;
     return done;
   }
+
+  /* Homepage lists, curated collections and warnings. Same queue and error handling as the catalog. */
+  const Shared = {
+    featured: (patch) => push("PUT", "settings/featured", patch),
+    resetFeatured: () => push("DELETE", "settings/featured"),
+    createCollection: (body) => push("POST", "collections", body),
+    toggleLecture: (id, lecture) => push("POST", `collections/${id}/toggle`, { lecture }),
+    deleteCollection: (id) => push("DELETE", `collections/${id}`),
+  };
 
   const Admin = {
     KIND_LABEL,
@@ -841,19 +851,21 @@
     },
     count() { try { return this.queue().length; } catch { return 0; } },
     decisions() { return db().mod.decisions; },
-    warnings(userName) { return db().mod.warnings.filter((w) => w.user === userName); },
+    warnings(user) { return user ? db().mod.warnings.filter((w) => w.userId === String(user.id)) : []; },
+    /* the account that wrote a comment: by id, because two people can share a name */
+    authorOf(c) { return ADMIN_USERS.find((u) => u.id === String(c.userId)) || null; },
     record(d) {
       const e = { id: uid("dec"), at: new Date().toISOString(), by: (AdminAuth.me() || {}).name || "System", ...d };
       db().mod.decisions.unshift(e); if (db().mod.decisions.length > 500) db().mod.decisions.length = 500; save();
       Audit.log({ action: `Moderation: ${d.decision}`, kind: d.itemKind || "comment", id: d.itemId, label: d.itemLabel, detail: d.reason || "" });
       return e;
     },
-    userByName(name) { return ADMIN_USERS.find((u) => u.name === name) || null; },
-    warn(userName, reason, ref) {
-      const e = { id: uid("wrn"), at: new Date().toISOString(), user: userName, reason, by: (AdminAuth.me() || {}).name || "System", ref: ref || "" };
-      db().mod.warnings.unshift(e); save();
-      Audit.log({ action: "Warned a listener", kind: "user", id: (this.userByName(userName) || {}).id, label: userName, detail: reason });
-      return e;
+    /* users: listener rows. Recorded on the server, which also writes the audit log. */
+    warn(users, reason, ref) {
+      const at = new Date().toISOString(), by = (AdminAuth.me() || {}).name || "System";
+      users.forEach((u) => db().mod.warnings.unshift({ id: uid("wrn"), at, userId: String(u.id), user: u.name, reason, by, ref: ref || "" }));
+      save();
+      push("POST", "warnings", { users: users.map((u) => Number(u.id)), message: reason, comment: ref ? Number(ref) : null });
     },
     resolveReport(r, status) {
       const d = db(); d.mod.reports[r.id] = { status, at: new Date().toISOString() }; save();
@@ -862,5 +874,5 @@
     clear(commentId) { const d = db(); d.mod.cleared = d.mod.cleared || {}; d.mod.cleared[commentId] = true; save(); },
   };
 
-  Object.assign(window, { esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, AdminApi, showTemporaryPassword, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminFmt: { when: fmtWhen, ago } });
+  Object.assign(window, { esc, Upload, parseCount, Mod, AdminAuth, AdminSettings, Audit, Admin, Confirm, Panel, DataTable, AdminCore, AdminApi, showTemporaryPassword, Session, toastUndo, adminBadge: badge, adminDownload: download, ROLES, AdminShared: Shared, AdminFmt: { when: fmtWhen, ago } });
 })();

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{AuditLog, Comment, Lecture, ListenerItem};
+use App\Models\{AuditLog, Comment, Lecture, ListenerItem, Setting};
 use App\Support\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,7 +28,7 @@ class CommentController extends Controller
             'parent' => ['nullable', Rule::exists('comments', 'id')->where('lecture_id', $lecture->id)->whereNull('parent_id')->whereNull('deleted_at')],
         ]);
         Comment::create(['user_id' => $request->attributes->get('listener')->id, 'lecture_id' => $lecture->id, 'parent_id' => $data['parent'] ?? null, 'body' => $data['body'],
-            'status' => \App\Models\BannedWord::foundIn($data['body']) ? 'Pending' : 'Approved']);
+            'status' => (Setting::read('moderation')['profanityFilter'] ?? true) && \App\Models\BannedWord::foundIn($data['body']) ? 'Pending' : 'Approved']);
 
         return response()->json(['ok' => true], 201);
     }
@@ -45,9 +45,11 @@ class CommentController extends Controller
             ListenerItem::firstOrCreate(['user_id' => $me, 'kind' => 'block', 'ref' => (string) $comment->user_id]);
         } else {
             $comment->reporters = array_values(array_unique([...($comment->reporters ?? []), $me]));
-            // Three different people take it off the site until a moderator looks. An approval stays.
+            // Enough different people (3 unless set on the Moderation page, 0 = never) take it off the
+            // site until a moderator looks. An approval stays.
+            $limit = (int) (Setting::read('moderation')['autoHideAfter'] ?? 3);
             if (in_array($comment->status, ['Approved', 'Reported'])) {
-                $comment->status = count($comment->reporters) >= 3 ? 'Pending' : 'Reported';
+                $comment->status = $limit && count($comment->reporters) >= $limit ? 'Pending' : 'Reported';
             }
             $comment->save();
         }

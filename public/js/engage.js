@@ -102,14 +102,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await post(`/${String(id).replace("pl-", "")}/delete`);
       return res.ok ? (location.href = "library#playlists") : fail(res);
     }
-    const names = PLAYLISTS.map((p) => p.name);
+    const names = myCollections().map((p) => p.name);   // curated ones cannot be edited here
     const name = (prompt(`Type a collection name. A new name creates it.${names.length ? "\nYours: " + names.join(", ") : ""}`) || "").trim();
     if (!name) return;
-    let target = PLAYLISTS.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    let target = myCollections().find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (!target) {
       const res = await post("", { name });
       if (!res.ok) return fail(res);
-      target = { id: `pl-${(await res.json()).id}`, name, tracks: [] };
+      target = { id: `pl-${(await res.json()).id}`, name, tracks: [], kind: "personal", owner: CURRENT_USER.username };
       PLAYLISTS.push(target);
     }
     const res = await post(`/${target.id.replace("pl-", "")}/toggle`, { lecture: id });

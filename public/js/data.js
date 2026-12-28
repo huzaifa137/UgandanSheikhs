@@ -657,6 +657,13 @@ const AdminDB = {
       try { o = JSON.parse(localStorage.getItem(ADMIN_DB_KEY) || "null"); } catch { o = null; }
       const d = ADMIN_DEFAULTS();
       this._o = { ...d, ...(o || {}), ent: { ...d.ent, ...((o && o.ent) || {}) }, created: { ...d.created, ...((o && o.created) || {}) }, mod: { ...d.mod, ...((o && o.mod) || {}) } };
+      // Settings, homepage lists and warnings come from the server (window.SHARED).
+      const S = window.SHARED;
+      if (S) {
+        this._o.settings = { ...S.settings };
+        this._o.featured = S.featured ? { hero: null, ...S.featured, lists: { ...(S.featured.lists || {}) } } : null;
+        this._o.mod.warnings = (S.warnings || []).slice();
+      }
       // The database owns these now: drop anything an earlier version kept in this browser.
       SERVER_KINDS.forEach((k) => { this._o.ent[k] = {}; this._o.created[k] = []; });
       this._o.trash = this._o.trash.filter((t) => !SERVER_KINDS.includes(t.kind));
@@ -791,4 +798,14 @@ if (window.ME && SERVER_KINDS.includes("track")) {
 if (window.NO_SAMPLES) {
   NOTIFICATIONS.length = 0;
   if (!window.ME) PLAYLISTS.length = 0;
+}
+
+/* Curated collections come from the server. Listener pages keep the samples until the first real one;
+   the admin only lists real ones, because a sample cannot be edited. */
+if (window.SHARED && (window.SHARED.collections.length || window.NO_SAMPLES || /\/admin\/[^/]*$/.test(location.pathname))) {
+  PLAYLISTS.splice(0, PLAYLISTS.length, ...PLAYLISTS.filter((p) => p.kind !== "official"), ...window.SHARED.collections.map((c) => ({
+    id: `off-${c.id}`, serverId: c.id, name: c.name, description: c.description, kind: "official", owner: null,
+    creator: "Ugandan Sheikhs Editorial", privacy: "Public", art: ART(`official-${c.id}`, 700, 700),
+    updated: new Date(c.updated).toLocaleDateString(), items: c.items.slice(), tracks: c.items.map((i) => TRACKS.find((t) => t.id === i)).filter(Boolean),
+  })));
 }

@@ -4,6 +4,8 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\Admin\LectureController;
 use App\Http\Controllers\Admin\ModerationController;
+use App\Http\Controllers\Admin\OfficialCollectionController;
+use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\BookController;
 use App\Http\Controllers\AudioController;
 use App\Http\Controllers\BookFileController;
@@ -122,6 +124,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('catalog/user/{user}', [ModerationController::class, 'listener'])->whereNumber('user');
         Route::delete('catalog/user/{user}', [ModerationController::class, 'destroyListener'])->whereNumber('user');
         Route::match(['post', 'delete'], 'words', [ModerationController::class, 'word']);
+        Route::post('warnings', [ModerationController::class, 'warn']);
+
+        // Settings, homepage lists and curated collections. The controllers check the role.
+        Route::put('settings/{section}', [SettingController::class, 'update'])
+            ->whereIn('section', [...\App\Support\Shared::SECTIONS, 'featured']);
+        Route::delete('settings/featured', [SettingController::class, 'resetFeatured']);
+        Route::controller(OfficialCollectionController::class)->prefix('collections')->group(function () {
+            Route::post('/', 'store');
+            Route::post('{collection}/toggle', 'toggle')->whereNumber('collection');
+            Route::delete('{collection}', 'destroy')->whereNumber('collection');
+        });
 
         // Topics, sheikhs and series. The controller checks what the role and owner allow.
         Route::prefix('catalog/{kind}')->whereIn('kind', ['genre', 'artist', 'album'])->name('catalog.')->group(function () {

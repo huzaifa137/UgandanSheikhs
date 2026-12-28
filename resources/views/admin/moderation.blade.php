@@ -87,7 +87,7 @@
       wireDetail(it);
     }
     function commentDetail(it) {
-      const c = it.comment, t = lecture(c), u = Mod.userByName(c.user), w = Mod.warnings(c.user), others = COMMENTS.filter((x) => x.user === c.user && x.id !== c.id && !x._del).length;
+      const c = it.comment, t = lecture(c), u = Mod.authorOf(c), w = Mod.warnings(u), others = COMMENTS.filter((x) => x.user === c.user && x.id !== c.id && !x._del).length;
       return `<div class="a-card">
         <div class="flex items-center gap-12" style="margin-bottom:6px;"><img class="avatar-sm" src="${c.avatar}" alt="" /><div><strong>${esc(c.user)}</strong><div class="small muted">${esc(c.time)} · ${c.likes} likes · ${adminBadge(c.status)}</div></div></div>
         <div class="mod-quote">${Mod.highlight(c.body)}</div>
@@ -105,7 +105,7 @@
         <div class="mod-actions">
           <button class="btn btn-primary" data-d="approve">${ICONS.check}<span>Approve</span></button>
           <button class="btn btn-secondary" data-d="reject">${ICONS.x}<span>Reject</span></button>
-          <button class="btn btn-secondary" data-d="warn">${ICONS.alertTriangle}<span>Reject &amp; warn user</span></button>
+          ${u ? `<button class="btn btn-secondary" data-d="warn">${ICONS.alertTriangle}<span>Reject &amp; warn user</span></button>` : ""}
           <button class="btn btn-danger" data-d="delete">${ICONS.trash}<span>Delete</span></button>
           ${AdminAuth.can("users.suspend") && u && u.status === "Active" ? `<button class="btn btn-danger" data-d="suspend">${ICONS.lock}<span>Suspend user</span></button>` : ""}
         </div></div>`;
@@ -143,12 +143,12 @@
         else if (act === "reject") { Admin.patch("comment", c.id, { status: "Rejected" }, { audit: false }); closeReports("Resolved"); rec("Rejected"); toast("Comment rejected and hidden", "success"); }
         else if (act === "warn") {
           const m = await Confirm.prompt({ title: `Warn ${c.user}`, label: "Message to the user", multiline: true, value: templates[0], confirmText: "Reject and warn", body: "The comment is rejected and the warning is kept on the user's profile." });
-          if (!m) return; Admin.patch("comment", c.id, { status: "Rejected" }, { audit: false }); Mod.warn(c.user, m, c.id); closeReports("Resolved"); rec("Rejected and warned", m); toast("Rejected, warning recorded", "success");
+          if (!m) return; Admin.patch("comment", c.id, { status: "Rejected" }, { audit: false }); const a = Mod.authorOf(c); if (a) Mod.warn([a], m, c.id); closeReports("Resolved"); rec("Rejected and warned", m); toast("Rejected, warning recorded", "success");
         } else if (act === "delete") {
           if (!(await Confirm.ask({ title: "Move this comment to the trash?", body: "You can restore it from Trash.", confirmText: "Move to trash", tone: "danger" }))) return;
           Admin.remove("comment", [c.id]); closeReports("Resolved"); rec("Deleted"); toast("Moved to trash", "warning");
         } else if (act === "suspend") {
-          const u = Mod.userByName(c.user); if (!u) return;
+          const u = Mod.authorOf(c); if (!u) return;
           if (!(await Confirm.ask({ title: `Suspend ${u.name}?`, body: "They can't sign in, comment or download until reinstated. The comment is rejected too.", confirmText: "Suspend user", tone: "danger" }))) return;
           Admin.patch("user", u.id, { status: "Suspended" }, { action: "Suspended" }); Admin.patch("comment", c.id, { status: "Rejected" }, { audit: false }); closeReports("Resolved"); rec("Rejected and suspended user"); toast("User suspended", "success");
         }
